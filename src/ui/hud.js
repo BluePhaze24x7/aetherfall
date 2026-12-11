@@ -43,8 +43,8 @@ export class HUD {
 
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
-        <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore &nbsp; <b>T</b> map<br>
-        <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Space</b> town &nbsp; <b>Esc</b> pause
+        <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore &nbsp; <b>T</b> map &nbsp; <b>P</b> deeds<br>
+        <b>WASD</b> move &nbsp; <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Space</b> town &nbsp; <b>Esc</b> pause
       </div>
 
       <div class="hud-bar">
@@ -407,6 +407,24 @@ export class HUD {
   }
 
   get loreOverlayOpen() { return this.$('lore-overlay').style.display !== 'none'; }
+
+  // ---------- achievement toast ----------
+  showAchievementToast(a) {
+    let el = document.getElementById('ach-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ach-toast';
+      el.className = 'ach-toast';
+      this.root.appendChild(el);
+    }
+    el.innerHTML = `<div class="ach-toast-icon">${a.icon}</div>
+      <div class="ach-toast-info"><div class="ach-toast-label">Deed accomplished</div><div class="ach-toast-name">${a.name}</div></div>`;
+    el.classList.remove('show');
+    void el.offsetWidth;   // restart the animation
+    el.classList.add('show');
+    clearTimeout(this._achToastTimer);
+    this._achToastTimer = setTimeout(() => el.classList.remove('show'), 3400);
+  }
 
   // ---------- announcements ----------
   announce(text, color = '#eed9a4') {

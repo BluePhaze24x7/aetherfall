@@ -54,6 +54,7 @@ export class LootSystem {
     if (rarity === 'legendary') {
       this.game.hud?.announce?.(`Legendary drop: ${item.name}`, '#ff8822');
       this.game.audio.play('chest');
+      this.game._onLegendaryDrop?.(item);
     }
     return drop;
   }

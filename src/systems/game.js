@@ -21,6 +21,11 @@ import { ProjectileSystem } from '../entities/projectiles.js';
 import { MinionSystem } from '../entities/minions.js';
 import { LootSystem } from '../systems/loot.js';
 import { GamepadInput } from './gamepad.js';
+import {
+  initAchievements, loadAchievements, achievementsSaveData, updateAchievements, pumpAchievementToasts,
+  notifyGuardianFelled, notifyChestOpened, notifyLegendary,
+  showAchievementsPanel, hideAchievementsPanel, achPanelOpen,
+} from './achievements.js';
 import { castSkill } from '../systems/skills.js';
 import { buildChest, openChest, updateChests } from '../entities/chests.js';
 import { HUD } from '../ui/hud.js';
@@ -83,6 +88,7 @@ export class Game {
     this.setupLights();
 
     this.gamepad = new GamepadInput();
+    initAchievements(this);
     this.hud = new HUD(this);
     this.screens = new Screens(this);
     initMinimap(this.hud);
@@ -133,6 +139,7 @@ export class Game {
     this.regionSeeds = {};
     this.regionProgress = {};
     this.loreState = { chronicles: {}, relics: {}, readClasses: {} };
+    initAchievements(this);
     this.waystones = new Set(['hearthvale']);   // the capital waystone is known from the start
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
@@ -153,6 +160,7 @@ export class Game {
     this.loreState = save.loreState
       ? { chronicles: save.loreState.chronicles || {}, relics: save.loreState.relics || {}, readClasses: save.loreState.readClasses || {} }
       : { chronicles: {}, relics: {}, readClasses: {} };
+    loadAchievements(this, save);
     this.regionProgress = {};
     if (save.regionProgress) {
       for (const [k, v] of Object.entries(save.regionProgress)) {
@@ -673,6 +681,8 @@ export class Game {
     // p.fromPlayer false → hit handled elsewhere; kept for symmetry
   }
 
+  _onLegendaryDrop(item) { notifyLegendary(this, item); }
+
   onEnemyKilled(enemy) {
     this.stats.kills++;
     const pos = enemy.mesh.position;
@@ -721,6 +731,7 @@ export class Game {
       const prog = this.regionProgress[this.currentRegion];
       if (prog && !prog.bossKilled) {
         prog.bossKilled = true;
+        notifyGuardianFelled(this, this.currentRegion);
         this.hud.announce(`${this.world.kingdom.name}'s guardian has fallen`, '#ffd24a');
         this.hud.announce('Find its waystone and attune it — then the roads are yours', '#9affd9');
         this._autosave();
@@ -768,6 +779,7 @@ export class Game {
 
   openChestAt(chest) {
     if (!openChest(chest, this)) return;
+    notifyChestOpened(this);
     const n = this.rngLocal ? this.rngLocal.int(2, 3) : 2;
     const ilvl = (this.state === 'region' || this.state === 'overworld' ? this.world.ilvl : this.areaDepth * 4) + Math.floor((this.player?.level || 1) / 2) + 2;
     for (let i = 0; i < n; i++) {
@@ -800,7 +812,13 @@ export class Game {
         input.endFrame(); return;
       }
     }
+    if (input.consumed('KeyP')) {
+      if (achPanelOpen(this.hud)) hideAchievementsPanel(this.hud);
+      else showAchievementsPanel(this.hud);
+      input.endFrame(); return;
+    }
     if (input.consumed('Escape') || input.consumed('Pad:B')) {
+      if (achPanelOpen(this.hud)) { hideAchievementsPanel(this.hud); input.endFrame(); return; }
       if (bigMapOpen(this.hud)) { hideBigMap(this.hud); input.endFrame(); return; }
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
       if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
@@ -813,7 +831,7 @@ export class Game {
       input.endFrame(); return;
     }
     // don't feed gameplay while a modal UI is open
-    if (bigMapOpen(this.hud) || this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
+    if (achPanelOpen(this.hud) || bigMapOpen(this.hud) || this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -881,7 +899,7 @@ export class Game {
       if (input.consumed('Pad:L3')) this.player.usePotion('health');
       if (input.consumed('Pad:R3')) this.player.usePotion('mana');
       if (input.consumed('Pad:View')) toggleBigMap(this.hud);
-      if (input.consumed('Pad:Start')) this.togglePause();
+      if (input.consumed('Pad:Start')) { if (achPanelOpen(this.hud)) hideAchievementsPanel(this.hud); else this.togglePause(); }
       if (this.gamepad.connected && !this._padAnnounced) {
         this._padAnnounced = true;
         this.hud.announce('Controller connected — A interact · X/Y/RB/LB skills · RT attack', '#7ad9ff');
@@ -1007,6 +1025,10 @@ export class Game {
     // autosave every 20s
     this._saveTimer = (this._saveTimer || 0) + dt;
     if (this._saveTimer > 20) { this._saveTimer = 0; this._autosave(); }
+
+    // achievements: evaluate progress, show queued toasts
+    updateAchievements(this, dt);
+    pumpAchievementToasts(this);
 
     this.hud.update();
     input.endFrame();

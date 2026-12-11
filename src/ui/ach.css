@@ -1,0 +1,53 @@
+/* ---- achievement toast ---- */
+.ach-toast {
+  position: absolute; top: 222px; right: 14px; width: 300px;
+  display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, #1a1530 0%, #100c20 100%);
+  border: 1px solid #8a6fc8; border-radius: 10px;
+  padding: 10px 14px; box-shadow: 0 0 30px rgba(160, 120, 255, 0.35);
+  transform: translateX(340px); opacity: 0; pointer-events: none;
+  transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.1), opacity 0.45s;
+  z-index: 70;
+}
+.ach-toast.show { transform: translateX(0); opacity: 1; }
+.ach-toast-icon { font-size: 2rem; filter: drop-shadow(0 0 8px rgba(255, 210, 74, 0.6)); }
+.ach-toast-label { font-size: 0.62rem; letter-spacing: 2px; text-transform: uppercase; color: #8a7f9f; }
+.ach-toast-name { font-size: 1.05rem; color: #ffd24a; text-shadow: 0 0 10px rgba(255, 210, 74, 0.4); }
+
+/* ---- achievements panel (P) ---- */
+.ach-overlay {
+  position: fixed; inset: 0; z-index: 62; display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 7, 14, 0.85); backdrop-filter: blur(3px); pointer-events: auto; cursor: pointer;
+}
+.ach-panel {
+  width: min(780px, 94vw); max-height: 86vh; overflow-y: auto;
+  background: linear-gradient(180deg, #131627 0%, #0c101c 100%);
+  border: 1px solid #4a425e; border-radius: 12px; padding: 18px 20px;
+  box-shadow: 0 0 60px rgba(140, 110, 200, 0.22); cursor: default;
+}
+.ach-head {
+  font-size: 1.25rem; color: #e8ddff; letter-spacing: 2px; margin-bottom: 12px;
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px;
+}
+.ach-head span { font-size: 0.72rem; color: #8a7f9f; letter-spacing: 1px; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 8px; }
+.ach-card {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border: 1px solid #2e2a44; border-radius: 8px; background: rgba(20, 18, 36, 0.5);
+}
+.ach-card.on { border-color: #8a6fc8; background: rgba(60, 44, 100, 0.25); }
+.ach-icon { font-size: 1.6rem; width: 38px; text-align: center; flex: none; }
+.ach-card.on .ach-icon { filter: drop-shadow(0 0 6px rgba(255, 210, 74, 0.5)); }
+.ach-info { flex: 1; min-width: 0; }
+.ach-name { font-size: 0.92rem; color: #cdbfe8; }
+.ach-card.on .ach-name { color: #ffd24a; }
+.ach-desc { font-size: 0.72rem; color: #8a7f9f; }
+.ach-prog { height: 4px; background: #241f38; border-radius: 2px; margin-top: 5px; overflow: hidden; }
+.ach-prog-fill { height: 100%; background: linear-gradient(90deg, #8a6fc8, #ffd24a); }
+.ach-prog-text { font-size: 0.62rem; color: #6a5f80; margin-top: 2px; }
+.ach-share-row { display: flex; flex-direction: column; gap: 4px; }
+.ach-share {
+  background: none; border: 1px solid #4a425e; border-radius: 6px;
+  font-size: 0.85rem; padding: 2px 7px; cursor: pointer; color: #cdbfe8;
+}
+.ach-share:hover { border-color: #8a6fc8; background: rgba(138, 111, 200, 0.15); }

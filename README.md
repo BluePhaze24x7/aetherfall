@@ -103,6 +103,13 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   boss per kingdom and multi-phase legacy bosses with enrage and arena slams.
 - **Audio**: 100% synthesized WebAudio — spell SFX, UI feedback, and adaptive
   ambient pads per area. No audio files.
+- **Achievements**: 23 "deeds" spanning combat, levels, guardians, dungeon
+  depth, waystones, treasure, lore, legendaries, wealth, and playtime.
+  Unlock toasts slide in under the minimap; press **P** for the full
+  Deeds panel with progress bars. Every unlocked deed can be **shared with
+  friends** — native share sheet on supported devices (📣), clipboard
+  fallback on desktop, or a rendered PNG share card (🖼️). Achievements
+  persist in your save.
 - **Mapping**: a live round **minimap** tracks landmarks and threats —
   village hub, waystone, cave/dungeon entrances, the guardian shrine,
   unopened **treasure** caches, undiscovered **relic** shrines, and nearby
@@ -130,6 +137,7 @@ both are supported at the same time, hot-pluggable.
 | Tab | World map (in the overworld) |
 | T | Expanded map — landmarks, treasure & quest indicators |
 | J | Lore journal — chronicles, relics, class folios |
+| P | Achievements — Deeds panel with sharing |
 | Mouse wheel | Zoom |
 | M | Mute |
 | Esc | Close menus / pause |
