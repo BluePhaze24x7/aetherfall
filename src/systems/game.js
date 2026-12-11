@@ -8,7 +8,8 @@ import { FXSystem } from '../world/fx.js';
 import { buildTown } from '../world/town.js';
 import { generateDungeon, MAX_DEPTH } from '../world/dungeon.js';
 import { buildRegion, buildCaveInterior, REGIONS } from '../world/regions.js';
-import { buildKingdom, makeGlobalTerrainFn, gameCellIdAt } from '../world/overworld.js';
+import { buildKingdom, buildKingdomCave, makeGlobalTerrainFn, gameCellIdAt } from '../world/overworld.js';
+import { THEME_PACKS } from '../world/dungeon.js';
 import { BIOMES } from '../data/biomes.js';
 import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors } from '../data/worldmap.js';
 import { MOBS } from '../entities/enemies.js';
@@ -302,6 +303,64 @@ export class Game {
       const subKey = desc.type === 'cave' ? `cave${desc.caveIndex}` : 'main';
       this._subCache = this._getSubCache(subKey);
       this._spawnRegionEnemies();
+    } else if (desc.type === 'kingdomCave') {
+      this.state = 'dungeon';
+      this.areaDepth = 0;
+      const king = KINGDOM_BY_ID[desc.kingdom];
+      this.currentRegion = king.id;
+      this.rngLocalSeed = `cave:${king.id}`;
+      // mobPool: the kingdom's families restricted to its primary biomes
+      const fams = new Set([...BIOMES[king.biomes[0]].families, ...BIOMES[king.biomes[1]].families]);
+      const mobPool = Object.entries(MOBS).filter(([, m]) => king.families.includes(m.family) && fams.has(m.family)).map(([id]) => id);
+      this.world = buildKingdomCave(king, mobPool.length ? mobPool : ['husk']);
+      this.engine.setFog(0x0a0e14, 30, 90);
+      this.hemi.color.setHex(0x3a4a66); this.hemi.intensity = 0.5;
+      this.hemi.groundColor.setHex(0x1a2030);
+      this.amb.color.setHex(0x2a3040); this.amb.intensity = 0.55;
+      this.sun.color.setHex(0x8a9ac8); this.sun.intensity = 0.35;
+      this.audio.startAmbience(38, 'dark');
+      this._regionCache = this.regionProgress[king.id] ||
+        (this.regionProgress[king.id] = { bossKilled: false, openedChests: new Set(), clearedGroups: new Set(), caves: {} });
+      this._regionCache.caves = this._regionCache.caves || {};
+      this._subCache = this._getSubCache('cave');
+      this._spawnRegionEnemies();
+    } else if (desc.type === 'kingdomDungeon') {
+      this.state = 'dungeon';
+      this.areaDepth = 0;
+      const king = KINGDOM_BY_ID[desc.kingdom];
+      this.currentRegion = king.id;
+      const theme = THEME_PACKS[king.dungeon.theme] || THEME_PACKS.shadow;
+      const themed = {
+        ...theme,
+        name: king.dungeon.name,
+        mobs: theme.mobs.filter(([id]) => MOBS[id]).length ? theme.mobs : [['husk', 5], ['stalker', 3], ['wisp', 2]],
+      };
+      const seed = `kd:${king.id}`;
+      this.rngLocalSeed = seed;
+      this.rngLocal = new RNG(seed);
+      this.world = generateDungeon(this, 1, seed, themed);
+      this.world.name = themed.name;
+      const th = themed;
+      this.engine.setFog(th.fog, 30, 90);
+      this.hemi.color.setHex(th.ambient).lerp(new THREE.Color(0xffffff), 0.4);
+      this.hemi.intensity = th.ambientIntensity || 0.85;
+      this.amb.color.setHex(th.wall).lerp(new THREE.Color(0xffffff), 0.3);
+      this.amb.intensity = 1.3;
+      this.sun.color.setHex(th.sunColor); this.sun.intensity = 1.1;
+      this.audio.startAmbience(42, 'dark');
+      this._regionCache = this.regionProgress[king.id] ||
+        (this.regionProgress[king.id] = { bossKilled: false, openedChests: new Set(), clearedGroups: new Set(), caves: {} });
+      this._regionCache.caves = this._regionCache.caves || {};
+      this._subCache = this._getSubCache('dungeon');
+      for (const s of this.world.spawnPlan) this.enemies.push(new Enemy(this, s.mob, s.x, s.z, { depth: king.tier * 2, elite: s.elite, group: undefined }));
+      for (const pos of this.world.chestPositions) {
+        const chest = buildChest();
+        chest.position.set(pos.x, 0, pos.z);
+        chest.rotation.y = Math.random() * Math.PI * 2;
+        this.engine.scene.add(chest);
+        this.chests.push(chest);
+      }
+      this._interactables = (this.world.interactables || []).slice();
     } else {
       this.currentRegion = null;
       this._regionCache = null;
@@ -902,6 +961,23 @@ export class Game {
         }
       }
     }
+    // cave & dungeon entrances scattered through the kingdom wilds
+    if (this.state === 'overworld' && this.world.entrances) {
+      for (const ent of this.world.entrances) {
+        if (ent._entering || dist2D(ent.x, ent.z, p.x, p.z) > ent.radius) continue;
+        ent._entering = true;
+        this.audio.play('portal');
+        const kid = this.currentRegion;
+        if (ent.type === 'cave') {
+          this.enterArea({ type: 'kingdomCave', kingdom: kid });
+          setTimeout(() => { const e = this.world?.entrances?.find((x) => x.type === 'cave'); if (e) e._entering = false; }, 800);
+        } else {
+          this.enterArea({ type: 'kingdomDungeon', kingdom: kid });
+          setTimeout(() => { const e = this.world?.entrances?.find((x) => x.type === 'dungeon'); if (e) e._entering = false; }, 800);
+        }
+        return;
+      }
+    }
     // legacy gateway portals inside kingdom villages
     if (this.state === 'overworld' && this.world.legacyPortals) {
       for (const lp of this.world.legacyPortals) {
@@ -948,6 +1024,13 @@ export class Game {
             this.enterArea({ type: 'region', region: this.currentRegion });
             return;
           }
+        } else if (this.currentArea.type === 'kingdomCave') {
+          if (!portal._entering) {
+            portal._entering = true;
+            this.audio.play('portal');
+            this.enterArea({ type: 'kingdom', kingdom: this.currentRegion });
+            return;
+          }
         } else if (this.currentArea.type === 'town') {
           const depth = portal.depth;
           if (!this.riftUnlocked()) {
@@ -961,6 +1044,14 @@ export class Game {
             const seed = randomSeedString();
             this.enterArea({ type: 'dungeon', depth, seed });
             setTimeout(() => { if (this.world?.portals?.[0]) this.world.portals[0]._entering = false; }, 500);
+          }
+        } else if (this.currentArea.type === 'kingdomDungeon') {
+          // dungeon exit returns to the kingdom's overworld
+          if (!portal._entering) {
+            portal._entering = true;
+            this.audio.play('portal');
+            this.enterArea({ type: 'kingdom', kingdom: this.currentRegion });
+            return;
           }
         } else {
           // exit portal → town
@@ -1072,7 +1163,14 @@ export class Game {
 
   _spawnBoss() {
     this.bossSpawned = true;
-    const bossId = this.world.theme.boss;
+    const bossId = this.world.theme?.boss;
+    if (!bossId) {
+      // caves have no named theme boss — its shard miniboss (group 99) stands in
+      if (this.world.bossPos && this.world.collide && !this.enemies.some((e) => e.alive && e.group === 99)) {
+        this.enemies.push(new Enemy(this, this.world.spawnPlan?.find((s) => s.group === 99)?.mob || 'skarnShard', this.world.bossPos.x, this.world.bossPos.z, { depth: this.world.mobDepth || 3, boss: 'skarnShard', group: 99 }));
+      }
+      return;
+    }
     const bossDepth = (this.state === 'region' || this.state === 'overworld') ? (this.world.mobDepth || 2) : this.areaDepth;
     const boss = new Enemy(this, null, this.world.bossPos.x, this.world.bossPos.z, { depth: bossDepth, boss: bossId });
     this.enemies.push(boss);

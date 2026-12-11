@@ -29,11 +29,24 @@ export const THEMES = [
 ];
 export const MAX_DEPTH = 3;
 
+// Theme palettes for each kingdom biome family, keyed by mob-family theme.
+// generateDungeon accepts an explicit theme object so kingdoms can author
+// their own dungeons and caves from these.
+export const THEME_PACKS = {
+  frost:  { id: 'frost', name: 'Frozen Depths', fog: 0x101826, ground: 0x34404e, groundAlt: 0x3e4c5c, wall: 0x44566a, wallTop: 0x303c4e, crystal: 0x7ad4ff, torch: 0x9ac8ff, ambient: 0x3a4a66, ambientIntensity: 0.85, sunColor: 0xaec8e8, mobs: [['frostmane', 4], ['shardling', 3], ['husk', 3], ['wisp', 2]], boss: null },
+  fire:   { id: 'fire', name: 'Ember Depths', fog: 0x1e0e08, ground: 0x4e3428, groundAlt: 0x5e4030, wall: 0x5e3c2e, wallTop: 0x3e2820, crystal: 0xff8a3a, torch: 0xffa050, ambient: 0x5a3626, ambientIntensity: 0.8, sunColor: 0xe09a6a, mobs: [['emberling', 4], ['brute', 3], ['scalesnapper', 3], ['witch', 2]], boss: null },
+  plant:  { id: 'plant', name: 'Verdant Depths', fog: 0x0e1a12, ground: 0x2c4030, groundAlt: 0x38503c, wall: 0x3a5240, wallTop: 0x2a3c30, crystal: 0x6aff9a, torch: 0x88ff9a, ambient: 0x2e4c3a, ambientIntensity: 0.85, sunColor: 0x9ae0b8, mobs: [['thornling', 4], ['stalker', 3], ['webmaw', 3], ['swarmlet', 2]], boss: null },
+  shadow: { id: 'shadow', name: 'Umbral Depths', fog: 0x120e1a, ground: 0x343044, groundAlt: 0x3e3a50, wall: 0x443e58, wallTop: 0x302c40, crystal: 0xb07aff, torch: 0x9a8aff, ambient: 0x3c3658, ambientIntensity: 0.8, sunColor: 0xaa9ae0, mobs: [['ghoul', 4], ['cultist', 4], ['revenant', 3], ['wisp', 2]], boss: null },
+  lightning: { id: 'lightning', name: 'Tempest Depths', fog: 0x101224, ground: 0x323450, groundAlt: 0x3c3e5e, wall: 0x42466a, wallTop: 0x2e3050, crystal: 0x8ab8ff, torch: 0xaac4ff, ambient: 0x3a3e66, ambientIntensity: 0.85, sunColor: 0xaabcf0, mobs: [['stormling', 4], ['shardling', 3], ['marauder', 3], ['witch', 2]], boss: null },
+  poison: { id: 'poison', name: 'Venom Depths', fog: 0x141a0e, ground: 0x3a4430, groundAlt: 0x465238, wall: 0x4a563c, wallTop: 0x343c2a, crystal: 0x9aff5a, torch: 0xb0ff70, ambient: 0x3c4a30, ambientIntensity: 0.8, sunColor: 0xb0d890, mobs: [['webmaw', 4], ['swarmlet', 4], ['murklurker', 3], ['witch', 2]], boss: null },
+  abyss:  { id: 'abyss', name: 'The Abyssal Deep', fog: 0x0a0c18, ground: 0x282c40, groundAlt: 0x30344c, wall: 0x363c58, wallTop: 0x242838, crystal: 0x6a7aff, torch: 0x7a8aff, ambient: 0x2c3050, ambientIntensity: 0.75, sunColor: 0x8a94c8, mobs: [['ghoul', 4], ['stalker', 4], ['revenant', 3], ['cultist', 3]], boss: null },
+};
+
 const GRID = 96;        // cells per side
 const CELL = 2;         // world units per cell
 
-export function generateDungeon(game, depth, seedStr) {
-  const theme = THEMES[Math.min(depth, MAX_DEPTH) - 1];
+export function generateDungeon(game, depth, seedStr, themeOverride = null) {
+  const theme = themeOverride || THEMES[Math.min(depth, MAX_DEPTH) - 1];
   const rng = new RNG(seedStr + ':' + theme.id);
   const group = new THREE.Group();
 

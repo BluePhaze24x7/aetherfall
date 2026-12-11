@@ -4,11 +4,12 @@
 // spatially inside the kingdom via a second global noise field.
 import * as THREE from 'three';
 import { RNG } from '../utils/rng.js';
-import { clamp, noise2D, fbm2D } from '../utils/math.js';
+import { clamp, noise2D, fbm2D, dist2D } from '../utils/math.js';
 import { KINGDOMS, KINGDOM_SIZE, KINGDOM_BY_ID } from '../data/worldmap.js';
 import { BIOMES } from '../data/biomes.js';
 import { buildVillage } from './village.js';
 import { buildPortal, animatePortal } from '../entities/models.js';
+import { buildChest } from '../entities/chests.js';
 import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
 import { stdMat } from './geometry.js';
 
@@ -336,6 +337,30 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     }
   }
 
+  // ---- cave + dungeon entrances (rock archways scattered in the wilds) ----
+  const entrances = [];
+  const entRng = new RNG(`entrances:${kingdom.id}`);
+  const entranceDefs = [];
+  if (kingdom.cave) entranceDefs.push({ type: 'cave', name: kingdom.cave.name });
+  if (kingdom.dungeon) entranceDefs.push({ type: 'dungeon', name: kingdom.dungeon.name, theme: kingdom.dungeon.theme });
+  entranceDefs.forEach((def, i) => {
+    for (let tries = 0; tries < 30; tries++) {
+      const a = entRng.float(0, Math.PI * 2);
+      const rr = entRng.float(HALF * 0.45, HALF - 40);
+      const x = centerX + Math.cos(a) * rr, z = centerZ + Math.sin(a) * rr;
+      if (!okSpot(x, z)) continue;
+      if (entrances.some((e) => dist2D(e.x, e.z, x, z) < 60)) continue;
+      const y = heightAt(x, z);
+      const arch = buildEntranceArch(def.type, y, entRng);
+      arch.position.set(x, y, z);
+      arch.rotation.y = entRng.float(0, Math.PI * 2);
+      g.add(arch);
+      const ent = { type: def.type, name: def.name, theme: def.theme, mesh: arch, x, z, y, radius: 3.4 };
+      entrances.push(ent);
+      break;
+    }
+  });
+
   // ---- legacy gateway portals (Hearthvale keeps the old town's doors) ----
   const legacyPortals = [];
   if (kingdom.legacy?.rift) {
@@ -429,11 +454,13 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     // interactables for game.js proximity checks
     interactables: vi,
     legacyPortals,
+    entrances,
     update(dt, time) {
       village.update(dt, time);
       if (weather) weather.userData.update(dt, time);
       if (shrine?.userData?.update) shrine.userData.update(dt, time);
       for (const lp of legacyPortals) animatePortal(lp.mesh, dt, time);
+      for (const e of entrances) if (e.mesh.userData.update) e.mesh.userData.update(dt, time);
       for (let i = 0; i < hazardMeshes.length; i++) {
         hazardMeshes[i].material.emissiveIntensity = 0.3 + Math.sin(time * 1.6 + i) * 0.15;
       }
@@ -489,6 +516,172 @@ function buildRoad(parent, from, to, heightAt, rng) {
   mesh.receiveShadow = true;
   parent.add(mesh);
   return mesh;
+}
+
+// Stone archway marking a cave or dungeon entrance.
+function buildEntranceArch(type, y, rng) {
+  const g = new THREE.Group();
+  const rockMat = stdMat(type === 'cave' ? 0x4a4a54 : 0x5a5468, { flatShading: true });
+  const pillarGeo = new THREE.CylinderGeometry(0.7, 1.0, 4.2, 6);
+  for (const sx of [-2.4, 2.4]) {
+    const pillar = new THREE.Mesh(pillarGeo, rockMat);
+    pillar.position.set(sx, 2.1, 0);
+    pillar.rotation.z = sx > 0 ? -0.06 : 0.06;
+    pillar.castShadow = true;
+    g.add(pillar);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.9, 1.2), rockMat);
+  lintel.position.y = 4.5;
+  g.add(lintel);
+  // dark throat
+  const throat = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.8), new THREE.MeshBasicMaterial({ color: type === 'cave' ? 0x05070a : 0x0a0614 }));
+  throat.position.set(0, 1.9, -0.2);
+  g.add(throat);
+  // glow hinting at what lies below
+  const glowColor = type === 'cave' ? 0x57ffc2 : 0xb07aff;
+  const glow = new THREE.PointLight(glowColor, 8, 12, 2);
+  glow.position.set(0, 2.2, 0.6);
+  g.add(glow);
+  const rune = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.72, 6), new THREE.MeshBasicMaterial({ color: glowColor, side: THREE.DoubleSide }));
+  rune.position.set(0, 3.4, 0.65);
+  g.add(rune);
+  g.userData.update = (dt, time) => {
+    glow.intensity = 7 + Math.sin(time * 2.2) * 2;
+    rune.rotation.z = time * 0.4;
+  };
+  return g;
+}
+
+// ---------------------------------------------------------------- cave interior
+// Each kingdom hides one cave: a themed ring chamber with a miniboss shard
+// (group 99), chests and an exit portal. Deterministic from the kingdom id.
+
+const CAVE_PALETTES = {
+  tundra: { rock: 0x4a5a68, crystal: 0x9ad4ff, light: 0x7ab8ff },
+  snowfield: { rock: 0x54626e, crystal: 0xb8dcf8, light: 0x9ac8ff },
+  deepwood: { rock: 0x2c3a2a, crystal: 0x5affd2, light: 0x40d8a8 },
+  temperateForest: { rock: 0x3a4436, crystal: 0x9affc9, light: 0x7ad9a0 },
+  coast: { rock: 0x44525a, crystal: 0x5ad9d9, light: 0x6ac8d8 },
+  volcanic: { rock: 0x3e2e28, crystal: 0xff7a3a, light: 0xff8a4a },
+  badlands: { rock: 0x5a4636, crystal: 0xd9a86a, light: 0xc99a5a },
+  desert: { rock: 0x6a5a3e, crystal: 0xffe08a, light: 0xe8c97a },
+  alpine: { rock: 0x4e5464, crystal: 0x8ab8ff, light: 0x7aa8f0 },
+  tundraCrystal: { rock: 0x46465e, crystal: 0x3a6aff, light: 0x5a8aff },
+  crystalField: { rock: 0x42425e, crystal: 0x6a8aff, light: 0x5a7aff },
+  marsh: { rock: 0x3a4230, crystal: 0x8aff5a, light: 0x7ad94a },
+  fen: { rock: 0x343c30, crystal: 0x9aff8a, light: 0x88e06a },
+  highlandMeadow: { rock: 0x46503e, crystal: 0xaaff7a, light: 0x98e86a },
+  rainforest: { rock: 0x2e4434, crystal: 0xff7ad9, light: 0xd968c0 },
+};
+
+export function buildKingdomCave(kingdom, mobPool) {
+  const rng = new RNG(`cave:${kingdom.id}`);
+  const pal = CAVE_PALETTES[kingdom.biomes[0]] || CAVE_PALETTES.tundra;
+  const name = kingdom.cave?.name || `${kingdom.name} Cave`;
+  const group = new THREE.Group();
+  const R = 26;                     // chamber radius
+  const interactables = [];
+
+  // floor: rocky disc with vertex displacement
+  const floorGeo = new THREE.CircleGeometry(R + 6, 40);
+  floorGeo.rotateX(-Math.PI / 2);
+  const fpos = floorGeo.attributes.position;
+  for (let i = 0; i < fpos.count; i++) {
+    fpos.setY(i, (rng.float(-0.3, 0.3)) * (Math.hypot(fpos.getX(i), fpos.getZ(i)) > R - 2 ? 1.5 : 0.2));
+  }
+  floorGeo.computeVertexNormals();
+  const floor = new THREE.Mesh(floorGeo, stdMat(pal.rock, { roughness: 1, flatShading: true }));
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  // cave walls: ring of jagged rocks
+  const wallGeo = new THREE.DodecahedronGeometry(2.2, 0);
+  const wallCount = 46;
+  const walls = new THREE.InstancedMesh(wallGeo, stdMat(pal.rock, { flatShading: true }), wallCount);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+  for (let i = 0; i < wallCount; i++) {
+    const a = (i / wallCount) * Math.PI * 2;
+    const rr = R + rng.float(0.5, 3);
+    p.set(Math.cos(a) * rr, rng.float(0.8, 2.2), Math.sin(a) * rr);
+    q.setFromEuler(new THREE.Euler(rng.float(0, 0.4), rng.float(0, Math.PI * 2), rng.float(0, 0.4)));
+    const sc = rng.float(1.2, 2.4);
+    s.set(sc, sc * rng.float(1.2, 2.2), sc);
+    m4.compose(p, q, s);
+    walls.setMatrixAt(i, m4);
+  }
+  walls.castShadow = true;
+  group.add(walls);
+  // ceiling
+  const ceiling = new THREE.Mesh(new THREE.CircleGeometry(R + 8, 24), stdMat(0x0a0c10));
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = 10;
+  group.add(ceiling);
+
+  // glowing crystals
+  const crystalGeo = new THREE.OctahedronGeometry(0.7, 0);
+  const crystalMat = new THREE.MeshStandardMaterial({ color: pal.crystal, emissive: pal.crystal, emissiveIntensity: 1.5, roughness: 0.3, transparent: true, opacity: 0.92 });
+  for (let i = 0; i < 14; i++) {
+    const a = rng.float(0, Math.PI * 2);
+    const rr = rng.float(R * 0.4, R);
+    const c = new THREE.Mesh(crystalGeo, crystalMat);
+    c.position.set(Math.cos(a) * rr, rng.float(0.3, 1.2), Math.sin(a) * rr);
+    c.scale.setScalar(rng.float(0.6, 1.8));
+    c.rotation.set(rng.float(0, 0.5), rng.float(0, Math.PI), rng.float(0, 0.5));
+    group.add(c);
+    if (i % 3 === 0) {
+      const l = new THREE.PointLight(pal.light, 6, 14, 2);
+      l.position.set(c.position.x, 2, c.position.z);
+      group.add(l);
+    }
+  }
+
+  // exit portal near the rim
+  const exitPos = { x: 0, z: R - 2 };
+  const exitPortal = buildPortal(0x57c9ff, 1.5);
+  exitPortal.position.set(exitPos.x, 0, exitPos.z);
+  group.add(exitPortal);
+
+  return {
+    name,
+    group,
+    heightAt: null,
+    bounds: { minX: -R + 2, maxX: R - 2, minZ: -R + 2, maxZ: R - 2 },
+    collide: (pos, radius = 0.5) => {
+      const d = Math.hypot(pos.x, pos.z);
+      const max = R - 1 - radius;
+      if (d > max) { pos.x = (pos.x / d) * max; pos.z = (pos.z / d) * max; }
+    },
+    spawnPoint: { x: 0, z: R - 6 },
+    bossPos: { x: 0, z: -R * 0.45 }, bossArena: 10,
+    spawnPlan: (() => {
+      const plan = [];
+      for (let i = 0; i < 8; i++) {
+        const a = rng.float(0, Math.PI * 2);
+        const rr = rng.float(6, R - 6);
+        plan.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr, mob: rng.pick(mobPool), elite: rng.chance(0.2), group: plan.length });
+      }
+      // miniboss shard
+      plan.push({ x: 0, z: -R * 0.45, mob: mobPool[0], elite: true, group: 99 });
+      return plan;
+    })(),
+    chestPositions: (() => {
+      const out = [];
+      for (let i = 0; i < 3; i++) {
+        const a = rng.float(0, Math.PI * 2);
+        const rr = rng.float(8, R - 5);
+        out.push({ x: Math.cos(a) * rr, z: Math.sin(a) * rr });
+      }
+      return out;
+    })(),
+    portals: [{ mesh: exitPortal, depth: 0, x: exitPos.x, z: exitPos.z, to: 'kingdom' }],
+    interactables,
+    mobDepth: kingdom.tier * 2 + 1,
+    ilvl: kingdom.tier * 4,
+    update(dt, time) {
+      animatePortal(exitPortal, dt, time);
+      crystalMat.emissiveIntensity = 1.4 + Math.sin(time * 1.8) * 0.3;
+    },
+  };
 }
 
 function buildGuardianShrine(guardian) {
