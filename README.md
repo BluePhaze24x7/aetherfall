@@ -18,10 +18,32 @@ npm run build      # production build into dist/
 
 You begin in **Hearthvale**, a hand-crafted town hub: a runed plaza, a glowing
 aether font, lantern-lit huts, a Hearth Forge that refills your flasks, and
-three portals into the wilds.
+a ring of portals into the wilds.
 
-Beyond the portals lie **procedurally generated dungeons** — rooms and
-tunnels carved from a seeded RNG, so every run is a different layout:
+### Overworld regions
+
+Three vast, procedurally seeded **overworld regions** sit on rolling height
+terrain you can traverse freely:
+
+| Region | Flavor | Guardian |
+|---|---|---|
+| Verdant Heart | An ancient forest of glowing mushrooms, fireflies and a still pond | Rootbound Elder, Heart of the Wilds |
+| Mirefen Mire | A poison-swathed bog: mist, reeds, dead trees and damaging pools | Grahanna, Mother of the Mire |
+| Skarnweld Peaks | Ridged crags, snow and pines — with **three cave entrances** | Kazgor the Sky-Shatterer |
+
+Each region keeps one seed per save, so its layout, loot spawns and chests are
+stable across visits; cleared enemy groups and opened chests stay that way.
+The peaks hide **cave interiors** (Skarnroot Warrens, Embershaft Hollow, the
+Whispering Deep) — room-chain warrens with crystal light, hoards, and the
+mini-boss *Skarnshard, Keeper of the Deep*.
+
+Region guardians unseal the next portal: forest → swamp → peaks → the Rift of
+Depths.
+
+### The Rift of Depths
+
+Beyond the sealed fourth portal lie **procedurally generated dungeons** —
+rooms and tunnels carved from a seeded RNG, so every run is a different layout:
 
 | Depth | Realm | Guardian |
 |---|---|---|

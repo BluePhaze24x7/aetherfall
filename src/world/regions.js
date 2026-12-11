@@ -134,7 +134,8 @@ function buildForest(game, seed) {
   const arena = { x: rng.float(-60, 60), z: rng.float(-60, 60), r: 16 };
 
   const heightFn = (x, z) => {
-    let h = fbm2D(x * 0.014 + 7, z * 0.014 + 3, 4, 31) * 6 - 1.5;
+    // fbm2D centers around -0.5; normalize to [0,1]
+    let h = (fbm2D(x * 0.014 + 7, z * 0.014 + 3, 4, 31) + 0.5) * 7 - 2;
     // flatten arena + pond
     const dA = Math.hypot(x - arena.x, z - arena.z);
     h -= smoothstep(arena.r + 10, arena.r - 4, dA) * 3.5;
@@ -265,6 +266,7 @@ function buildForest(game, seed) {
     spawnPlan, chestPositions,
     bossPos: arena, bossArena: arena.r,
     ilvl: 6,
+    mobDepth: 2,
     theme: { boss: 'treantKing', fog: 0x1a3a2a, ground: 0x2e4a34, wall: 0x3a5a4a, ambient: 0x8affc9, sunColor: 0xcfe8b0 },
     update(dt, time) {
       flies.userData.update(dt, time);
@@ -285,10 +287,10 @@ function buildSwamp(game, seed) {
   for (let i = 0; i < 7; i++) pools.push({ x: rng.float(-R + 30, R - 30), z: rng.float(-R + 30, R - 30), r: rng.float(6, 12), dmg: 6 });
 
   const heightFn = (x, z) => {
-    let h = fbm2D(x * 0.02 + 40, z * 0.02 + 9, 4, 57) * 3.4 - 0.6;
+    let h = (fbm2D(x * 0.02 + 40, z * 0.02 + 9, 4, 57) + 0.5) * 3.6 - 1.0;
     // sink the bog
     const bog = (noise2D(x * 0.05, z * 0.05, 3) + 1) / 2;
-    h -= bog * 1.2;
+    h -= bog * 1.0;
     for (const p of pools) {
       const d = Math.hypot(x - p.x, z - p.z);
       h -= smoothstep(p.r + 4, p.r - 2, d) * 2.2;
@@ -413,6 +415,7 @@ function buildSwamp(game, seed) {
     spawnPlan, chestPositions,
     bossPos: arena, bossArena: arena.r,
     ilvl: 10,
+    mobDepth: 3,
     hazards: pools, // poison pools tick damage in game.js
     theme: { boss: 'mireMother', fog: 0x2a3a20, ground: 0x3a4430, wall: 0x4a5a3a, ambient: 0xb4ff9a, sunColor: 0xd8e8a8 },
     update(dt, time) {
@@ -432,9 +435,9 @@ function mountainHeight(seedRng) {
   const ox = seedRng.float(0, 100), oz = seedRng.float(0, 100);
   return (x, z) => {
     // ridged fbm for crags + broad valley falloff at edges
-    const r = Math.abs(fbm2D(x * 0.012 + ox, z * 0.012 + oz, 5, 77));
-    let h = (1 - r * 2.2) * 16;
-    h += fbm2D(x * 0.05 + ox, z * 0.05 + oz, 3, 91) * 2.5;
+    const r = Math.abs(fbm2D(x * 0.012 + ox, z * 0.012 + oz, 5, 77) + 0.5) * 2;
+    let h = (1 - r * 2.0) * 16;
+    h += (fbm2D(x * 0.05 + ox, z * 0.05 + oz, 3, 91) + 0.5) * 3;
     const d = Math.max(Math.abs(x), Math.abs(z)) / (SIZE / 2);
     h *= 1 - smoothstep(0.72, 1.0, d); // sink near boundary
     return h;
@@ -592,6 +595,7 @@ function buildMountain(game, seed) {
     spawnPlan, chestPositions,
     bossPos: arena, bossArena: arena.r,
     ilvl: 14,
+    mobDepth: 4,
     theme: { boss: 'skarnWeld', fog: 0x3a4458, ground: 0x5a5a64, wall: 0x6a6a72, ambient: 0x9ab8e8, sunColor: 0xe8eeff },
     update(dt, time) {
       snow.userData.update(dt, time);
@@ -625,7 +629,7 @@ function buildCaveInteriorRaw(region, index, game, seed) {
 
   const heightFn = (x, z) => {
     // rolling cave floor with ceiling-like rim near room edges
-    let h = fbm2D(x * 0.06, z * 0.06, 3, 61) * 1.2;
+    let h = (fbm2D(x * 0.06, z * 0.06, 3, 61) + 0.5) * 1.4 - 0.3;
     let best = 999;
     for (const r of rooms) {
       const d = Math.hypot(x - r.x, z - r.z) - r.r;
@@ -731,6 +735,7 @@ function buildCaveInteriorRaw(region, index, game, seed) {
     spawnPlan, chestPositions,
     bossPos: null, bossArena: 0,
     ilvl: 12 + index * 2,
+    mobDepth: 3,
     theme: { boss: null, fog: 0x10141e, ground: 0x4a4238, wall: 0x33302c, ambient: 0x6a7a9a, sunColor: 0x8ab8e8 },
     update(dt, time) {
       animatePortal(portal, dt, time);
@@ -742,9 +747,9 @@ function buildCaveInteriorRaw(region, index, game, seed) {
 // ---------------------------------------------------------------- shared
 
 export const REGIONS = {
-  forest: { id: 'forest', name: 'Verdant Heart', tagline: 'An ancient woodland, alive and watching', tier: 1 },
-  swamp: { id: 'swamp', name: 'Mirefen Mire', tagline: 'Poison mist and hungry water', tier: 2 },
-  mountain: { id: 'mountain', name: 'Skarnweld Peaks', tagline: 'Crag, snow, and buried hoards', tier: 3 },
+  forest: { id: 'forest', name: 'Verdant Heart', tagline: 'An ancient woodland, alive and watching', tier: 1, boss: { name: 'Rootbound Elder' } },
+  swamp: { id: 'swamp', name: 'Mirefen Mire', tagline: 'Poison mist and hungry water', tier: 2, boss: { name: 'Mother of the Mire' } },
+  mountain: { id: 'mountain', name: 'Skarnweld Peaks', tagline: 'Crag, snow, and buried hoards', tier: 3, boss: { name: 'Sky-Shatterer' } },
 };
 
 const BUILDERS = { forest: buildForest, swamp: buildSwamp, mountain: buildMountain };

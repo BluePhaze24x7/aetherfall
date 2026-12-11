@@ -132,7 +132,16 @@ export class Game {
     this.regionProgress = {};
     if (save.regionProgress) {
       for (const [k, v] of Object.entries(save.regionProgress)) {
-        this.regionProgress[k] = { bossKilled: !!v.bossKilled, openedChests: new Set(v.openedChests || []), clearedGroups: new Set(v.clearedGroups || []) };
+        this.regionProgress[k] = {
+          bossKilled: !!v.bossKilled,
+          openedChests: new Set(v.openedChests || []),
+          clearedGroups: new Set(v.clearedGroups || []),
+          caves: Object.fromEntries(Object.entries(v.caves || {}).map(([ck, cv]) => [ck, {
+            bossKilled: !!cv.bossKilled,
+            openedChests: new Set(cv.openedChests || []),
+            clearedGroups: new Set(cv.clearedGroups || []),
+          }])),
+        };
       }
     }
     this.player = new Player(this, save.classId);
@@ -201,9 +210,23 @@ export class Game {
       this.world = desc.type === 'cave'
         ? buildCaveInterior(region, desc.caveIndex, this, seed)
         : buildRegion(region, this, seed);
+      // lighting from the region theme — open skies for surfaces, gloom for caves
+      const theme = this.world.theme;
+      const cave = desc.type === 'cave';
+      this.engine.setFog(theme.fog, cave ? 26 : 80, cave ? 100 : 300);
+      this.hemi.color.setHex(theme.ambient).lerp(new THREE.Color(0xffffff), 0.55);
+      this.hemi.intensity = 1.25;
+      this.hemi.groundColor.setHex(theme.ground).lerp(new THREE.Color(0xffffff), 0.25);
+      this.amb.color.setHex(theme.wall).lerp(new THREE.Color(0xffffff), 0.35);
+      this.amb.intensity = cave ? 0.55 : 1.0;
+      this.sun.color.setHex(theme.sunColor);
+      this.sun.intensity = cave ? 0.45 : 1.35;
+      this.audio.startAmbience(cave ? 38 : 52, 'dark');
       // progress cache for this region (persists for the session)
       this._regionCache = this.regionProgress[region] || (this.regionProgress[region] = { bossKilled: false, openedChests: new Set(), clearedGroups: new Set(), caves: {} });
-      this._subCache = this._getSubCache(this.world.subKey);
+      this._regionCache.caves = this._regionCache.caves || {};
+      const subKey = desc.type === 'cave' ? `cave${desc.caveIndex}` : 'main';
+      this._subCache = this._getSubCache(subKey);
       this._spawnRegionEnemies();
     } else {
       this.currentRegion = null;
@@ -230,11 +253,14 @@ export class Game {
     }
 
     this.engine.scene.add(this.world.group);
-    if (desc.type === 'town') this.engine.heightAt = null;
+    this.engine.heightAt = this.world.heightAt || null;
     this.engine.focusBounds = {
       minX: this.world.bounds.minX + 4, maxX: this.world.bounds.maxX - 4,
       minZ: this.world.bounds.minZ + 4, maxZ: this.world.bounds.maxZ - 4,
     };
+    // spawn may sit on the exit portal — disarm it until the player walks away
+    for (const p of this.world.portals || []) if (desc.type !== 'town') p._armed = false;
+
     const sp = this.world.spawnPoint;
     if (this.player) {
       const gy = this.world.heightAt ? this.world.heightAt(sp.x, sp.z) : 0;
@@ -286,7 +312,8 @@ export class Game {
       if (cache.clearedGroups.has(i)) continue;
       const s = this.world.spawnPlan[i];
       // cave chamber guardians (group 99) are proper mini-bosses
-      const opts = s.group === 99 ? { depth: this.world.ilvl, boss: 'skarnShard', group: 99 } : { depth: this.world.ilvl, elite: s.elite, group: i };
+      const d = this.world.mobDepth || 2;
+      const opts = s.group === 99 ? { depth: d, boss: 'skarnShard', group: 99 } : { depth: d, elite: s.elite, group: i };
       this.enemies.push(new Enemy(this, s.mob, s.x, s.z, opts));
     }
     for (let i = 0; i < this.world.chestPositions.length; i++) {
@@ -701,6 +728,15 @@ export class Game {
     return best;
   }
 
+  // Portals only fire when armed. Exit portals start disarmed (we spawn on
+  // them) and arm once the player steps clearly away.
+  _portalReady(portal) {
+    if (portal._armed === undefined) portal._armed = true;
+    const d = dist2D(portal.x, portal.z, this.player.mesh.position.x, this.player.mesh.position.z);
+    if (!portal._armed && d > 4.5) portal._armed = true;
+    return portal._armed;
+  }
+
   _checkInteractables() {
     const p = this.player.mesh.position;
     // region portals (town only)
@@ -708,7 +744,7 @@ export class Game {
       for (const key of REGION_ORDER) {
         const portal = this.world.regionPortals[key];
         if (!portal) continue;
-        if (dist2D(portal.x, portal.z, p.x, p.z) < 2.6) {
+        if (this._portalReady(portal) && dist2D(portal.x, portal.z, p.x, p.z) < 2.6) {
           if (!this.regionUnlocked(key)) {
             if (!portal._warned || performance.now() - portal._warned > 3000) {
               portal._warned = performance.now();
@@ -720,6 +756,7 @@ export class Game {
             const region = key;
             this.enterArea({ type: 'region', region });
             setTimeout(() => { if (this.world?.regionPortals?.[region]) this.world.regionPortals[region]._entering = false; }, 500);
+            return; // world changed — stop checking old portals
           }
         }
       }
@@ -727,13 +764,14 @@ export class Game {
     // portals
     for (const portal of this.world.portals) {
       const d = dist2D(portal.x, portal.z, p.x, p.z);
-      if (d < 2.2) {
+      if (this._portalReady(portal) && d < 2.2) {
         if (this.currentArea.type === 'cave') {
           // step back out of the cave to the mountain surface
           if (!portal._entering) {
             portal._entering = true;
             this.audio.play('portal');
             this.enterArea({ type: 'region', region: this.currentRegion });
+            return;
           }
         } else if (this.currentArea.type === 'town') {
           const depth = portal.depth;
@@ -755,6 +793,7 @@ export class Game {
             portal._entering = true;
             this.audio.play('portal');
             this.enterArea({ type: 'town' });
+            return;
           }
         }
       }
@@ -768,6 +807,7 @@ export class Game {
           const region = this.currentRegion, idx = ce.index;
           this.enterArea({ type: 'cave', region, caveIndex: idx });
           setTimeout(() => { this.world?.caveEntrances?.[idx] && (this.world.caveEntrances[idx]._entering = false); }, 800);
+          return;
         }
       }
     }
@@ -790,7 +830,8 @@ export class Game {
   _spawnBoss() {
     this.bossSpawned = true;
     const bossId = this.world.theme.boss;
-    const boss = new Enemy(this, null, this.world.bossPos.x, this.world.bossPos.z, { depth: this.areaDepth, boss: bossId });
+    const bossDepth = this.state === 'region' ? (this.world.mobDepth || 2) : this.areaDepth;
+    const boss = new Enemy(this, null, this.world.bossPos.x, this.world.bossPos.z, { depth: bossDepth, boss: bossId });
     this.enemies.push(boss);
     this.bossEnemy = boss;
     this.audio.play('bossRoar');
