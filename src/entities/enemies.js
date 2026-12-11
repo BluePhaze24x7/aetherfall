@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { buildEnemyModel } from './models.js';
+import { buildCreatureModel } from './enemyModels2.js';
 import { dist2D, angleTo, turnToward } from '../utils/math.js';
+
+const newModelRng = (() => { let s = (Date.now() % 100000) + 7; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; })();
+
+function creatureModelFor(def) {
+  // Treants get a dedicated walking-tree rig; everything else uses the rich
+  // procedural creature builders (old primitives remain as a safety net).
+  const d = (def.name && def.name.includes('Treant')) ? { ...def, shape: 'treant', family: def.family || 'plant' } : def;
+  try {
+    return buildCreatureModel(d, newModelRng);
+  } catch (e) {
+    console.warn('[models] falling back for', def.name, e);
+    return buildEnemyModel(def);
+  }
+}
 
 // ---------- mob archetypes ----------
 export const MOBS = {
@@ -233,13 +248,19 @@ export class Enemy {
     this.stagger = 0;            // hit flash timer
     this.rng = () => Math.random();
 
-    this.mesh = buildEnemyModel(this.def);
+    this.mesh = creatureModelFor(this.def);
+    this.rig = this.def.shape;
     this.mesh.position.set(x, game.world?.heightAt ? game.world.heightAt(x, z) : 0, z);
     this.facing = Math.random() * Math.PI * 2;
     this.animT = Math.random() * 10;
 
     if (this.elite) this._applyEliteVisual();
     if (this.isBoss) this._applyBossAura();
+
+    // a faint personal glow so creatures read against dark caves
+    const gl = new THREE.PointLight(this.def.glowColor || this.def.color, 1.6, 7, 2);
+    gl.position.y = 1.1;
+    this.mesh.add(gl);
 
     game.scene.add(this.mesh);
   }
@@ -254,13 +275,13 @@ export class Enemy {
     ring.position.y = 0.06;
     this.mesh.add(ring);
     this.eliteRing = ring;
-    // upward tint on body emissive
+    // subtle tint: recolor designed glow bits, gently wash the rest
+    const mc = new THREE.Color(mod.color);
     this.mesh.traverse((o) => {
-      if (o.isMesh && o.material && o.material.emissive) {
-        o.material = o.material.clone();
-        o.material.emissive.setHex(mod.color);
-        o.material.emissiveIntensity = Math.max(o.material.emissiveIntensity, 0.5);
-      }
+      if (!o.isMesh || !o.material || !o.material.emissive) return;
+      o.material = o.material.clone();
+      if (o.material.emissiveIntensity > 0.2) o.material.emissive.copy(mc);
+      else { o.material.emissive.lerp(mc, 0.3); o.material.emissiveIntensity = 0.28; }
     });
   }
 
@@ -320,8 +341,33 @@ export class Enemy {
       const s = 1 + Math.sin(this.animT * 5) * 0.15;
       this.mesh.userData.halo.scale.setScalar(s);
     }
-    if (this.mesh.userData.crown) this.mesh.userData.crown.rotation.z += dt * 0.8;
+    if (this.mesh.userData.crown) this.mesh.userData.crown.rotation.y += dt * 0.8;
     if (this.mesh.userData.orb) this.mesh.userData.orb.position.y = 1.2 + Math.sin(this.animT * 3) * 0.1;
+
+    // rich-rig gait: limbs swing based on how fast we're actually moving
+    const spd = this.vel2D ? Math.hypot(this.vel2D.x, this.vel2D.z) : (this.moving ? this.def.speed : 0);
+    const u = this.mesh.userData;
+    if (u.lLeg || (u.legs && u.isSpider) || u.motes || u.drops) {
+      const speed01 = Math.min(1, spd / Math.max(this.def.speed, 1));
+      const t = this.animT;
+      if (u.isSpider && u.legs) {
+        for (const L of u.legs) L.rotation.y = Math.sin(t * 11 + L.userData.phase) * 0.3 * (0.25 + speed01);
+        u.torso.position.y = (this.def.radius > 0.5 ? 0.41 : 0.34) * (u.torsoScale || 1) + Math.sin(t * 11) * 0.015;
+      } else if (u.lLeg) {
+        const amp = 0.5 * speed01;
+        const sw = Math.sin(t * 8.5) * amp;
+        u.lLeg.rotation.x = sw;
+        u.rLeg.rotation.x = -sw;
+        if (u.lLeg.userData.knee) u.lLeg.userData.knee.rotation.x = Math.max(0, -sw) * 0.7;
+        if (u.rLeg.userData.knee) u.rLeg.userData.knee.rotation.x = Math.max(0, sw) * 0.7;
+        if (u.lArm && u.rArm) { u.lArm.rotation.x = -sw * 0.6; u.rArm.rotation.x = sw * 0.45; }
+        if (u.tail) u.tail.rotation.y = Math.sin(t * 6) * 0.45 * (0.35 + speed01);
+        if (u.head) u.head.rotation.x = Math.sin(t * 8.5) * 0.05 * speed01;
+      } else {
+        if (u.motes) u.motes.rotation.y += dt * 2.2;
+        if (u.drops) u.drops.rotation.y += dt * 0.8;
+      }
+    }
 
     // AI behavior
     const engageRange = this.isBoss ? 60 : 22;   // aggro radius
