@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { stdMat } from './geometry.js';
 
+// Rotate a geometry so cylinder-like props lie on the ground (Y axis → X).
+function lying(g) { g.rotateZ(Math.PI / 2); return g; }
+
 // Each builder returns { geo, mat } where mat respects stdMat options.
 const BUILDERS = {
   treeBroad: () => ({ geo: null, mat: null }), // handled specially (trunk+canopy)
@@ -39,6 +42,60 @@ const BUILDERS = {
   crystal: (glow) => ({ single: { geo: new THREE.OctahedronGeometry(0.6, 0), mat: stdMat(0x6a6ad8, { emissive: glow || 0x3a6aff, emissiveIntensity: 0.9 }) } }),
   graveStone: () => ({ single: { geo: new THREE.BoxGeometry(0.7, 1.4, 0.25), mat: stdMat(0x55556a) } }),
   mesa: () => ({ single: { geo: new THREE.CylinderGeometry(1.6, 2.2, 3.4, 7), mat: stdMat(0x8a6244) } }),
+
+  // ---- fine ground scatter (pass 3) ----
+  flowerPatch: () => ({ single: { geo: new THREE.IcosahedronGeometry(0.28, 0), mat: stdMat(0xd86a9a, { emissive: 0xff4a8a, emissiveIntensity: 0.35 }) } }),
+  pebbles: () => ({ single: { geo: new THREE.DodecahedronGeometry(0.32, 0), mat: stdMat(0x6a6a72) } }),
+  stump: () => ({ single: { geo: new THREE.CylinderGeometry(0.5, 0.7, 0.8, 7), mat: stdMat(0x4a3a28) } }),
+  logFallen: () => ({ single: { geo: lying(new THREE.CylinderGeometry(0.35, 0.4, 2.6, 6)), mat: stdMat(0x3a2e20) } }),
+  bonePile: () => ({ single: { geo: new THREE.ConeGeometry(0.5, 0.7, 5), mat: stdMat(0xcfc9b8, { emissive: 0x9ae84a, emissiveIntensity: 0.15 }) } }),
+  ruinPillar: () => ({ single: { geo: new THREE.CylinderGeometry(0.5, 0.65, 3.2, 6), mat: stdMat(0x7a7a86, { emissive: 0x3a4aff, emissiveIntensity: 0.08 }) } }),
+  glowPod: (glow) => ({ single: { geo: new THREE.SphereGeometry(0.3, 8, 7), mat: stdMat(0x2a4a34, { emissive: glow || 0x4affa8, emissiveIntensity: 0.9 }) } }),
+  skullRock: () => ({ single: { geo: new THREE.IcosahedronGeometry(0.55, 0), mat: stdMat(0x5a5a60) } }),
+  driftwood: () => ({ single: { geo: lying(new THREE.CylinderGeometry(0.14, 0.22, 1.8, 5)), mat: stdMat(0x8a7a62) } }),
+  duneGrass: () => ({ single: { geo: new THREE.ConeGeometry(0.22, 0.8, 4), mat: stdMat(0xa89a5a) } }),
+  obsidianShard: (glow) => ({ single: { geo: new THREE.OctahedronGeometry(0.4, 0), mat: stdMat(0x1e1a24, { emissive: glow || 0xff4a2a, emissiveIntensity: 0.5 }) } }),
+};
+
+// Default fine-scatter decor per theme key, picked by the overworld from the
+// dominant biome's ground family.
+export const DECOR_KITS = {
+  grassy: [
+    { kind: 'flowerPatch', count: 130, scale: [0.5, 1.1] },
+    { kind: 'pebbles', count: 110, scale: [0.5, 1.3] },
+    { kind: 'stump', count: 26, scale: [0.7, 1.3] },
+    { kind: 'logFallen', count: 20, scale: [0.7, 1.4] },
+  ],
+  darkWood: [
+    { kind: 'glowPod', count: 120, scale: [0.5, 1.2], glow: 0x4affa8 },
+    { kind: 'stump', count: 30, scale: [0.7, 1.4] },
+    { kind: 'logFallen', count: 24, scale: [0.7, 1.4] },
+    { kind: 'bonePile', count: 22, scale: [0.6, 1.2] },
+  ],
+  wetland: [
+    { kind: 'driftwood', count: 60, scale: [0.6, 1.3] },
+    { kind: 'bonePile', count: 40, scale: [0.6, 1.2] },
+    { kind: 'pebbles', count: 70, scale: [0.5, 1.1] },
+  ],
+  arid: [
+    { kind: 'duneGrass', count: 130, scale: [0.6, 1.3] },
+    { kind: 'skullRock', count: 40, scale: [0.5, 1.2] },
+    { kind: 'ruinPillar', count: 12, scale: [0.7, 1.6] },
+  ],
+  rocky: [
+    { kind: 'pebbles', count: 140, scale: [0.4, 1.4] },
+    { kind: 'skullRock', count: 45, scale: [0.5, 1.2] },
+    { kind: 'ruinPillar', count: 10, scale: [0.7, 1.5] },
+  ],
+  volcanic: [
+    { kind: 'obsidianShard', count: 90, scale: [0.5, 1.3], glow: 0xff4a2a },
+    { kind: 'skullRock', count: 50, scale: [0.5, 1.2] },
+  ],
+  frozen: [
+    { kind: 'pebbles', count: 90, scale: [0.4, 1.2] },
+    { kind: 'glowPod', count: 50, scale: [0.4, 1.0], glow: 0x9ad4ff },
+    { kind: 'stump', count: 20, scale: [0.6, 1.2] },
+  ],
 };
 
 // Build the per-instance transforms for a biome prop def at scatter points.

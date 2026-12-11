@@ -10,7 +10,7 @@ import { BIOMES } from '../data/biomes.js';
 import { buildVillage } from './village.js';
 import { buildPortal, animatePortal } from '../entities/models.js';
 import { buildChest } from '../entities/chests.js';
-import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
+import { buildPropInstances, buildTreeInstances, TREE_KINDS, DECOR_KITS } from './props.js';
 import { stdMat } from './geometry.js';
 import { relicsInKingdom } from '../data/lore.js';
 import { siteFor } from '../data/dungeon-loot.js';
@@ -248,6 +248,11 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     tmp.copy(cA[0]).lerp(cA[1], clamp(t * 2 - 1, 0, 1)).lerp(cA[2], clamp((t - 0.6) * 2.5, 0, 1));
     tmpB.copy(cB[0]).lerp(cB[1], clamp(t * 2 - 1, 0, 1)).lerp(cB[2], clamp((t - 0.6) * 2.5, 0, 1));
     tmp.lerp(tmpB, 1 - w);
+    // fine mottling: break up flat ground with subtle light/dark patches
+    const mote = n01(noise2D(x * 0.55 + 31.7, z * 0.55 - 12.3, 77));
+    const moteAmt = (mote - 0.5) * 0.14;
+    tmp.offsetHSL(0, 0, moteAmt);
+    tmpB.offsetHSL(0, 0, moteAmt);
     // accent patches
     const accKind = w > 0.5 ? accA : accB;
     const accDef = w > 0.5 ? A.accent : B.accent;
@@ -317,6 +322,23 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
         propMeshes.push(...insts);
       }
     }
+  }
+  // ---- fine ground scatter (decor kit matched to the dominant biome) ----
+  const kitKey = (b) => {
+    const n = (b.name || '').toLowerCase();
+    if (n.includes('ember') || n.includes('volcan')) return 'volcanic';
+    if (n.includes('snow') || n.includes('tundra') || n.includes('alpine')) return 'frozen';
+    if (n.includes('desert') || n.includes('badland')) return 'arid';
+    if (n.includes('marsh') || n.includes('fen') || n.includes('coast') || n.includes('rain')) return 'wetland';
+    if (n.includes('deepwood') || n.includes('crystal')) return 'darkWood';
+    if (n.includes('crags') || n.includes('highland')) return 'rocky';
+    return 'grassy';
+  };
+  const kit = DECOR_KITS[kitKey(me.weightAt(centerX, centerZ) > 0.45 ? A : B)] || DECOR_KITS.grassy;
+  for (const prop of kit) {
+    const pts = scatter(prop.count, () => true);
+    if (!pts.length) continue;
+    propMeshes.push(...buildPropInstances(prop.kind, pts, prop.scale, propRng.fork(), prop.glow));
   }
   for (const m of propMeshes) g.add(m);
 
