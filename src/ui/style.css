@@ -125,6 +125,35 @@ button:disabled { opacity: 0.45; cursor: default; }
 .boss-fill { height: 100%; background: linear-gradient(90deg, #8a1a0a, #e85a1a); transition: width 0.2s; }
 
 /* ---------- notifications ---------- */
+/* ---------- village services (merchant / smith / healer) ---------- */
+.vendor-menu {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 10, 20, 0.72); backdrop-filter: blur(3px);
+}
+.vd-panel {
+  width: 460px; max-height: 80vh; overflow-y: auto;
+  background: linear-gradient(180deg, #1a1622 0%, #120e1a 100%);
+  border: 1px solid #6a5a3a; border-radius: 10px;
+  padding: 18px 20px; box-shadow: 0 0 40px rgba(255, 200, 100, 0.18);
+}
+.vd-title { font-size: 1.3rem; color: #eed9a4; letter-spacing: 1px; margin-bottom: 2px; }
+.vd-sub { font-size: 0.8rem; color: #9a8fae; margin-bottom: 6px; }
+.vd-gold { color: #ffd24a; font-size: 0.95rem; margin-bottom: 10px; }
+.vd-list { display: flex; flex-direction: column; gap: 8px; }
+.vd-item {
+  display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+  text-align: left; gap: 2px 10px; padding: 9px 12px; cursor: pointer;
+  background: rgba(40, 34, 54, 0.8); border: 1px solid #4a3f5a; border-radius: 8px;
+  color: #d8cfe8; font-family: inherit;
+}
+.vd-item:hover:not(:disabled) { border-color: #ffd24a; background: rgba(60, 50, 40, 0.9); }
+.vd-item:disabled { opacity: 0.55; cursor: default; }
+.vd-item-name { font-weight: bold; color: #f0e6c8; }
+.vd-item-desc { grid-column: 1; font-size: 0.78rem; color: #9a8fae; }
+.vd-item-cost { grid-row: 1 / 3; grid-column: 2; align-self: center; color: #ffd24a; font-size: 0.95rem; }
+.vd-hint { margin-top: 10px; font-size: 0.75rem; color: #6a5f7a; text-align: center; }
+
 /* ---------- fishing ---------- */
 .fish-prompt {
   position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%);

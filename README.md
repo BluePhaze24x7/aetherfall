@@ -23,8 +23,14 @@ Northwatch Reach to the Glass Wastes without a single loading screen.
 
 Every kingdom has:
 
-- **A town or village** (holds, hamlets, camps…) with a hearth that refills
-  flasks, a merchant, a notice board, and an attunable **waystone**.
+- **A town or village** (holds, hamlets, camps…) laid out around a central
+  hearth and plaza, with roads fanning out to every landmark. Each village has
+  a hearth that refills flasks, a notice board, an attunable **waystone**, and
+  a full service row: a **market stall**, a **blacksmith forge** and a
+  **healing shrine**. Every region stocks its own wares — northern tea in
+  Northwatch, fen-glass trinkets in Mirefen, phoenix relics in Emberfall —
+  along with smith buffs (whetstone damage, plate armor polishing) and
+  restorative rites.
 - **Two biomes** blended across its terrain (tundra, snowfield, deepwood,
   marsh, volcanic, desert, alpine, crystal field, rainforest, coast and more),
   each with its own props, hazards and weather — snow, ash, mist, rain or

@@ -40,6 +40,7 @@ export class HUD {
 
       <div class="fish-prompt" id="fish-prompt" style="display:none"></div>
       <div class="fish-game" id="fish-game" style="display:none"></div>
+      <div class="vendor-menu" id="vendor-menu" style="display:none"></div>
 
       <div class="waystone-menu" id="waystone-menu" style="display:none"></div>
       <div class="kingdom-map" id="kingdom-map" style="display:none"></div>
@@ -439,6 +440,43 @@ export class HUD {
     clearTimeout(this._achToastTimer);
     this._achToastTimer = setTimeout(() => el.classList.remove('show'), 3400);
   }
+
+  // ---------- village services (merchant / smith / healer) ----------
+  showVendorPanel({ vendorName, subtitle, items, gold, onBuy, onClose }) {
+    const el = this.$('vendor-menu');
+    if (!el) return;
+    el.innerHTML = `
+      <div class="vd-panel">
+        <div class="vd-title">${vendorName}</div>
+        ${subtitle ? `<div class="vd-sub">${subtitle}</div>` : ''}
+        <div class="vd-gold">🪙 ${gold}</div>
+        <div class="vd-list">
+          ${items.map((it, i) => `
+            <button class="vd-item" data-i="${i}" ${it.owned ? 'disabled' : ''}>
+              <span class="vd-item-name">${it.owned ? '✔ ' : ''}${it.name}</span>
+              <span class="vd-item-desc">${it.desc}</span>
+              <span class="vd-item-cost">${it.owned ? 'acquired' : `${it.cost}g`}</span>
+            </button>`).join('')}
+        </div>
+        <div class="vd-hint">click to buy · Esc closes</div>
+      </div>`;
+    el.style.display = 'flex';
+    el.querySelectorAll('.vd-item').forEach((b) => b.addEventListener('click', () => {
+      const item = items[+b.dataset.i];
+      if (item.owned) return;
+      onBuy(item);
+    }));
+    this._vdClose = onClose;
+  }
+  hideVendorPanel() {
+    const el = this.$('vendor-menu');
+    if (!el) return;
+    el.style.display = 'none';
+    el.innerHTML = '';
+    const cb = this._vdClose; this._vdClose = null;
+    if (cb) cb();
+  }
+  get vendorPanelOpen() { return this.$('vendor-menu')?.style.display === 'flex'; }
 
   // ---------- fishing ----------
   setFishingPrompt(text) {

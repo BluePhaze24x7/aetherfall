@@ -16,6 +16,7 @@ function baseDamage(game, player, mult) {
   let dmg = s.weaponDamage * mult;
   dmg *= 1 + s.damageBonusPct / 100;
   if (player.buffs.bloodrite) dmg *= 1.35;
+  if (player.buffs.whetstone) dmg *= 1.2;   // blacksmith oil
   return dmg;
 }
 

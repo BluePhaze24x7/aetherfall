@@ -1,9 +1,11 @@
 // Procedural villages: each kingdom gets one. Layout is seeded and stable.
-// Contains: hearth fire (refill flasks), merchant stall (buy/sell potions),
-// waystone (fast travel unlock), notice board (lore), plus N buildings.
+// Contains: hearth fire (refill flasks), merchant stall (region wares),
+// waystone (fast travel unlock), notice board (lore), blacksmith forge,
+// healer shrine, plus N buildings.
 import * as THREE from 'three';
 import { stdMat } from './geometry.js';
 import { RNG } from '../utils/rng.js';
+import { REGION_SERVICES } from '../data/services.js';
 
 const KIND_STYLES = {
   capital: { buildings: 10, wall: true, palette: [0x6a5138, 0x5a6a8a, 0x7a5a3a], roofs: [0x8a4a3a, 0x5a6a8a, 0x7a5a3a], grand: true },
@@ -104,7 +106,9 @@ export function buildVillage(kingdom, heightAt, rng, exitAngles = []) {
   stall.position.set(-4.8, 0, 3.0);
   stall.rotation.y = 0.5;
   g.add(stall);
-  interactables.push({ kind: 'merchant', x: -4.8, z: 3.0, radius: 2.6, label: 'Merchant — trade gold for flasks' });
+  // regional wares differ per kingdom (see data/services.js)
+  const svc = REGION_SERVICES[kingdom.id] || REGION_SERVICES.default;
+  interactables.push({ kind: 'merchant', x: -4.8, z: 3.0, radius: 2.6, label: svc.merchant.label });
 
   // notice board
   const board = new THREE.Group();
@@ -140,6 +144,49 @@ export function buildVillage(kingdom, heightAt, rng, exitAngles = []) {
   g.add(keeper);
   g.userData.keeperBook = book;
   interactables.push({ kind: 'lorekeeper', x: 2.6, z: -6.0, radius: 2.6, label: 'Lorekeeper — ask about this land' });
+
+  // blacksmith forge: anvil + brazier by the plaza edge
+  const forge = new THREE.Group();
+  const anvilBase = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.5, 7), stdMat(0x4a4238));
+  anvilBase.position.y = 0.25;
+  const anvil = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.35, 0.4), stdMat(0x55565e));
+  anvil.position.y = 0.68;
+  const anvilHorn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 5), stdMat(0x55565e));
+  anvilHorn.rotation.z = -Math.PI / 2;
+  anvilHorn.position.set(0.62, 0.7, 0);
+  const brazier = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.3, 0.6, 8), stdMat(0x3a3226));
+  brazier.position.set(1.5, 0.3, 0.4);
+  const forgeFire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 6), new THREE.MeshBasicMaterial({ color: 0xff7a2a }));
+  forgeFire.position.set(1.5, 0.85, 0.4);
+  const forgeLight = new THREE.PointLight(0xff7a2a, 8, 12, 2);
+  forgeLight.position.set(1.5, 1.4, 0.4);
+  const quench = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 0.5, 8), stdMat(0x2a3a4a));
+  quench.position.set(-1.4, 0.25, 0.5);
+  forge.add(anvilBase, anvil, anvilHorn, brazier, forgeFire, forgeLight, quench);
+  forge.position.set(5.2, 0, -3.4);
+  forge.rotation.y = -0.6;
+  g.add(forge);
+  g.userData.forgeFire = forgeFire;
+  interactables.push({ kind: 'smith', x: 5.2, z: -3.4, radius: 2.8, label: svc.smith.label });
+
+  // healer shrine: stone basin with floating candle-light
+  const shrine = new THREE.Group();
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.7, 8), stdMat(0x8a8578));
+  basin.position.y = 0.35;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), new THREE.MeshBasicMaterial({ color: 0x6ad9c9 }));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.72;
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.6, 6), stdMat(0x9a948a));
+  pillar.position.set(0, 0.8, -0.95);
+  const candle = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0xd9fff2 }));
+  candle.position.set(0, 1.85, -0.95);
+  const shrineLight = new THREE.PointLight(0x6ad9c9, 5, 10, 2);
+  shrineLight.position.set(0, 1.6, 0);
+  shrine.add(basin, water, pillar, candle, shrineLight);
+  shrine.position.set(-1.5, 0, -3.3);
+  g.add(shrine);
+  g.userData.shrineCandle = candle;
+  interactables.push({ kind: 'healer', x: -1.5, z: -3.3, radius: 2.8, label: svc.healer.label });
 
   // buildings around the ring road — clear of each other and of road corridors
   const n = style.buildings;
@@ -222,6 +269,12 @@ export function buildVillage(kingdom, heightAt, rng, exitAngles = []) {
       if (g.userData.keeperBook) {
         const b = g.userData.keeperBook;
         b.material.emissiveIntensity = 0.5 + Math.sin(time * 3) * 0.3;
+      }
+      if (g.userData.forgeFire) {
+        g.userData.forgeFire.scale.y = 1 + Math.sin(time * 12) * 0.25;
+      }
+      if (g.userData.shrineCandle) {
+        g.userData.shrineCandle.position.y = 1.85 + Math.sin(time * 2.2) * 0.08;
       }
     },
   };

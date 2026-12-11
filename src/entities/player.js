@@ -146,7 +146,9 @@ export class Player {
       if (absorbed > 0) this.game.hud?.flashShield?.();
     }
     if (amount <= 0) return;
-    const reduction = this.stats.armor / (this.stats.armor + 50 + 12 * (this.game.areaDepth || 1));
+    let armor = this.stats.armor;
+    if (this.buffs.ironhide) armor *= 1.25;   // blacksmith temper
+    const reduction = armor / (armor + 50 + 12 * (this.game.areaDepth || 1));
     amount *= 1 - reduction * 0.6;
     this.hp -= amount;
     this.game.hud?.showPlayerHit?.();
@@ -226,9 +228,10 @@ export class Player {
       }
     }
 
-    // regen
-    this.heal(this.stats.hpRegen * dt);
-    this.restoreMana(this.stats.manaRegen * dt);
+    // regen (Wellspring Blessing triples regeneration while active)
+    const regenMul = this.buffs.wellspring ? 3 : 1;
+    this.heal(this.stats.hpRegen * regenMul * dt);
+    this.restoreMana(this.stats.manaRegen * regenMul * dt);
     if (this.buffs.bloodrite) this.heal(this.stats.hp * 0.05 * dt * 10);
 
     // movement intent

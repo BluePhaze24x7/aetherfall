@@ -14,6 +14,7 @@ import { BIOMES } from '../data/biomes.js';
 import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors } from '../data/worldmap.js';
 import { chronicleFor } from '../data/lore.js';
 import { CLASSES } from '../data/classes.js';
+import { REGION_SERVICES } from '../data/services.js';
 import { MOBS } from '../entities/enemies.js';
 import { Player } from '../entities/player.js';
 import { Enemy } from '../entities/enemies.js';
@@ -542,8 +543,8 @@ export class Game {
       const v = this.world.village.spot;
       labels.push({ x: v.x, z: v.z, y: 6.5, text: `🏘 ${this.world.kingdom.town.name}`, color: '#ffd98a' });
       for (const it of this.world.interactables) {
-        if (it.kind === 'hearth' || it.kind === 'waystone' || it.kind === 'merchant' || it.kind === 'notice') {
-          labels.push({ x: it.x, z: it.z, y: 3.6, text: it.label, color: '#cbbfe8' });
+        if (it.kind === 'hearth' || it.kind === 'waystone' || it.kind === 'merchant' || it.kind === 'notice' || it.kind === 'smith' || it.kind === 'healer') {
+          labels.push({ x: it.x, z: it.z, y: 3.6, text: it.label, color: it.kind === 'smith' ? '#ffb37a' : it.kind === 'healer' ? '#8affd9' : '#cbbfe8' });
         }
       }
       if (this.world.shrinePos && this.world.kingdom.guardian) {
@@ -883,6 +884,7 @@ export class Game {
       if (achPanelOpen(this.hud)) { hideAchievementsPanel(this.hud); input.endFrame(); return; }
       if (bigMapOpen(this.hud)) { hideBigMap(this.hud); input.endFrame(); return; }
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
+      if (this.hud.vendorPanelOpen) { this.hud.hideVendorPanel(); input.endFrame(); return; }
       if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
       if (this.hud.loreOverlayOpen) { this.hud.hideJournal(); input.endFrame(); return; }
       if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') this.togglePause();
@@ -893,7 +895,7 @@ export class Game {
       input.endFrame(); return;
     }
     // don't feed gameplay while a modal UI is open
-    if (achPanelOpen(this.hud) || bigMapOpen(this.hud) || this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
+    if (achPanelOpen(this.hud) || bigMapOpen(this.hud) || this.hud.waystoneMenuOpen || this.hud.vendorPanelOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -954,6 +956,7 @@ export class Game {
         if (this._nearWaystone) this._openWaystoneTravel();
         else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
       }
+      if (input.consumed('Pad:A') && this._nearVendor) this._openVendor(this._nearVendor);
       if (input.consumed('Pad:A') && this._fishTarget) this._castFishingLine();
       if (input.consumed('Pad:X')) { const sk = this.player.def.skills[0]; if (sk) this._castAtCursor(sk.id); }
       if (input.consumed('Pad:Y')) { const sk = this.player.def.skills[1]; if (sk) this._castAtCursor(sk.id); }
@@ -984,6 +987,7 @@ export class Game {
       if (input.consumed('KeyJ')) this.hud.toggleJournal();
       if (input.consumed('KeyF')) {
         if (this._nearWaystone) this._openWaystoneTravel();
+        else if (this._nearVendor) this._openVendor(this._nearVendor);
         else if (this._fishTarget) this._castFishingLine();
         else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
       }
@@ -1364,20 +1368,10 @@ export class Game {
             this._autosave();
           }
         }
-      } else if (it.kind === 'merchant') {
-        if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._talking) {
-          it._talking = true;
-          setTimeout(() => { it._talking = false; }, 1200);
-          const pl = this.player;
-          if (pl.gold >= 40) {
-            pl.gold -= 40;
-            pl.potions = { ...pl.maxPotions };
-            this.audio.play('potion');
-            this.hud.announce('Merchant: flasks stocked — 40 gold', '#ffd24a');
-          } else {
-            this.hud.announce('Merchant: "40 gold for a full belt. Begone."', '#c9b89a');
-          }
-        }
+      } else if (it.kind === 'merchant' || it.kind === 'smith' || it.kind === 'healer') {
+        // vendors open from the F key press (see _handleVendorInteract)
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius) this._nearVendor = it;
+        else if (this._nearVendor === it) this._nearVendor = null;
       } else if (it.kind === 'notice') {
         if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._read) {
           it._read = true;
@@ -1466,6 +1460,65 @@ export class Game {
     }
     this.fx.burst({ x: this.player.mesh.position.x, y: 1.2, z: this.player.mesh.position.z, color: species.color, count: 14, speed: 4, life: 0.5 });
     this._autosave();
+  }
+
+  // ---- village services ----
+  // One panel for merchant / smith / healer; items differ per region.
+  // Owned buffs/consumables are repurchasable (no permanent stock), but the
+  // panel disables any buff currently active so effects never silently stack.
+  _openVendor(it) {
+    const pl = this.player;
+    const k = KINGDOM_BY_ID[this.currentRegion] || this.world.kingdom;
+    if (!k) return;
+    const svc = REGION_SERVICES[k.id] || REGION_SERVICES.default;
+    const title = it.kind === 'smith' ? svc.smith : it.kind === 'healer' ? svc.healer : svc.merchant;
+    const subtitle = `${k.name} — ${title.name}`;
+    let items;
+    if (it.kind === 'merchant') {
+      items = [
+        { ...title.goods[0], key: title.goods[0].id },
+        ...(title.goods[1] ? [{ ...title.goods[1], key: title.goods[1].id }] : []),
+        { key: 'flaskBelt', name: 'Flask Belt Restock', desc: 'Refill every health & mana flask.', cost: 40 },
+      ];
+    } else if (it.kind === 'smith') {
+      items = title.buffs.map((b) => ({ ...b, owned: !!pl.buffs[b.buff] }));
+    } else {
+      items = title.rites.map((r) => ({ ...r, owned: r.buff ? !!pl.buffs[r.buff] : false }));
+    }
+    this.hud.showVendorPanel({
+      vendorName: title.name,
+      subtitle,
+      gold: pl.gold,
+      items,
+      onBuy: (item) => {
+        if (pl.gold < item.cost) {
+          this.hud.announce(`Not enough gold — ${item.name} costs ${item.cost}g`, '#c9b89a');
+          this.audio.play('uiClick');
+          return;
+        }
+        if (item.key === 'flaskBelt') {
+          pl.gold -= 40;
+          pl.potions = { ...pl.maxPotions };
+          this.audio.play('potion');
+          this.hud.announce('Flasks refilled', '#ffd24a');
+        } else if (item.buff) {
+          pl.gold -= item.cost;
+          pl.buffs[item.buff] = { timeLeft: item.seconds };
+          this.audio.play('holy');
+          this.hud.announce(`${item.name} — ${item.desc}`, '#ffb37a');
+        } else if (item.effect) {
+          pl.gold -= item.cost;
+          const e = item.effect;
+          if (e.hpPct) pl.heal(pl.stats.hp * e.hpPct);
+          if (e.manaPct) pl.restoreMana(pl.stats.mana * e.manaPct);
+          this.audio.play('potion');
+          this.hud.announce(`${item.name} — ${item.desc}`, '#9affd9');
+        }
+        this._autosave();
+        this._openVendor(it); // refresh the panel (gold + owned flags)
+      },
+      onClose: () => {},
+    });
   }
 
   // F at a waystone: open the fast-travel roster of attuned kingdoms.
