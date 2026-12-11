@@ -13,6 +13,7 @@ import { buildChest } from '../entities/chests.js';
 import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
 import { stdMat } from './geometry.js';
 import { relicsInKingdom } from '../data/lore.js';
+import { siteFor } from '../data/dungeon-loot.js';
 import { CLASSES } from '../data/classes.js';
 
 const HALF = KINGDOM_SIZE / 2;
@@ -635,6 +636,7 @@ const CAVE_PALETTES = {
 export function buildKingdomCave(kingdom, mobPool) {
   const rng = new RNG(`cave:${kingdom.id}`);
   const pal = CAVE_PALETTES[kingdom.biomes[0]] || CAVE_PALETTES.tundra;
+  const site = siteFor(kingdom.id, 'cave');
   const name = kingdom.cave?.name || `${kingdom.name} Cave`;
   const group = new THREE.Group();
   const R = 26;                     // chamber radius
@@ -676,8 +678,9 @@ export function buildKingdomCave(kingdom, mobPool) {
   group.add(ceiling);
 
   // glowing crystals
+  const accent = site?.accent ?? pal.crystal;
   const crystalGeo = new THREE.OctahedronGeometry(0.7, 0);
-  const crystalMat = new THREE.MeshStandardMaterial({ color: pal.crystal, emissive: pal.crystal, emissiveIntensity: 1.5, roughness: 0.3, transparent: true, opacity: 0.92 });
+  const crystalMat = new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 1.5, roughness: 0.3, transparent: true, opacity: 0.92 });
   for (let i = 0; i < 14; i++) {
     const a = rng.float(0, Math.PI * 2);
     const rr = rng.float(R * 0.4, R);

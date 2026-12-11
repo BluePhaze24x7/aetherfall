@@ -114,12 +114,16 @@ export function rollRarity(rng, luck = 0) {
   return RARITY[id];
 }
 
-export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = null, forceRarity = null, noLegend = false, classId = null } = {}) {
+export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = null, forceRarity = null, noLegend = false, classId = null, site = null } = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
-  const slot = forceSlot || rng.pick(Object.keys(BASES));
-  const rarity = forceRarity ? RARITY[forceRarity]
+  // a site's exclusive legend, when it wins the roll, dictates slot + rarity
+  const siteLegendRoll = site?.legend && !noLegend && !forceSlot
+    && (forceRarity ? forceRarity === 'legendary' : minRarity === 'rare' ? rng.chance(0.4) : rng.chance(0.18));
+  const slot = siteLegendRoll ? site.legend.slot : (forceSlot || rng.pick(Object.keys(BASES)));
+  let rarity = forceRarity ? RARITY[forceRarity]
     : minRarity === 'rare' && rng.chance(0.5) ? RARITY.rare
     : rollRarity(rng, ilvl * 0.02);
+  if (siteLegendRoll && rarity.id !== 'legendary') rarity = RARITY.legendary;
 
   // weapon bases lean toward the player's weapon type so drops feel personal
   let basePool = BASES[slot];
@@ -142,13 +146,17 @@ export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = 
 
   let name = base.name;
 
-  // legends: prefer class-matched, fall back to any for the slot
+  // legends: site-exclusive legend first, then class-matched, then any for the slot
   const inSlotLegends = LEGENDS.filter((l) => l.slot === slot);
   const classLegends = classId ? inSlotLegends.filter((l) => !l.forClasses || l.forClasses.includes(classId)) : inSlotLegends;
   const legendPool = classLegends.length ? classLegends : inSlotLegends;
-  const legendPick = !noLegend && rarity.id === 'legendary' && rng.chance(0.85)
-    ? rng.pick(legendPool)
-    : (slot === 'weapon' && rarity.id === 'rare' && rng.chance(0.12) ? rng.pick(legendPool) : null);
+  const siteLegend = siteLegendRoll ? site.legend : null;
+  const legendPick = siteLegend
+    || (!noLegend && rarity.id === 'legendary' && rng.chance(0.85)
+      ? rng.pick(legendPool)
+      : (slot === 'weapon' && rarity.id === 'rare' && rng.chance(0.12) ? rng.pick(legendPool) : null));
+  if (siteLegend) item.siteTheme = site.theme;
+  else if (site) item.siteTheme = site.theme;   // even non-legend gear carries the site's flavor below
 
   if (legendPick) {
     item.base = legendPick.name;
@@ -162,7 +170,7 @@ export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = 
     // Bonus legendary-tier affix roll
     const keys = [...new Set(legendPick.affixBonus)];
     for (const k of keys.slice(0, 2)) {
-      const affix = AFFIXES.find(a => a.key === k);
+      const affix = AFFIXES.find(a => a.key === k) || (site ? AFFIXES.find(a => site.affixes.includes(a.key)) : null);
       const v = scaleAffix(affix, ilvl * 1.3, rng);
       item.stats[k] = (item.stats[k] || 0) + v;
     }
@@ -171,7 +179,11 @@ export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = 
     if (count > 0) {
       const m = rarity.mult;
       const picked = [];
-      const pool = AFFIXES.slice();
+      // site gear draws its affixes from the site's signature pool
+      const pool = site
+        ? AFFIXES.filter((a) => site.affixes.includes(a.key))
+        : AFFIXES.slice();
+      if (!pool.length) pool.push(...AFFIXES.slice());
       for (let i = 0; i < count && pool.length; i++) {
         const affix = rng.weighted(pool.map(a => [a, a.weight]));
         pool.splice(pool.indexOf(affix), 1);
@@ -182,7 +194,9 @@ export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = 
       item.affixText = picked.map(a => a.format(item.stats[a.key]));
     }
     if (rarity.id !== 'normal') {
-      const prefix = rng.pick(PREFIXES);
+      // site gear leans on the site's signature prefix
+      const prefixPool = site ? [site.prefix, site.prefix, rng.pick(PREFIXES)] : PREFIXES;
+      const prefix = rng.pick(prefixPool);
       const suffix = rng.pick(SUFFIXES);
       name = rarity.id === 'magic'
         ? (rng.chance(0.5) ? `${prefix} ${base.name}` : `${base.name} ${suffix}`)
@@ -220,6 +234,7 @@ export function itemPower(item) {
 
 export function describeItem(item) {
   const lines = [];
+  if (item.siteTheme) lines.push(`Exclusive to: ${item.siteTheme}`);
   if (item.classReq) lines.push(`Forged for: ${item.classReq.join(', ')}`);
   if (item.damage) lines.push(`${item.damage} weapon damage`);
   if (item.aspd) lines.push(`${item.aspd.toFixed(2)} attacks per second`);

@@ -35,7 +35,11 @@ Every kingdom has:
 - **A guardian boss** roaming its shrine arena, plus escalating **tier**
   (1–4) that scales monsters, loot and dungeon depth.
 - **A hidden cave** and a **themed dungeon** tucked into the wilds behind
-  stone archways.
+  stone archways. Each site has its own **theme** — and each drops
+  **site-exclusive loot**: named legendaries and themed affixes that cannot
+  roll anywhere else in Aetherfall (the cave miniboss always yields one;
+  chest drops favor the site's pool). Tooltips mark exclusives with
+  *"Exclusive to: <theme>"*.
 
 Roads of packed earth connect neighboring villages, treasure chests dot the
 wilds, and legacy **gateway portals** circle the capital, Hearthvale, into the
@@ -93,6 +97,10 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   **Legendary**), ~19 affixes, named legendaries with lore — weapon bases and
   legend pools are **class-aware** (a Duskblade's legendary drop wants a
   Duskblade). Rarity light-beams, gold and flask drops, rich tooltips.
+- **Site-exclusive loot**: all 48 caves and dungeons (24 kingdoms × 2) have
+  unique themes — from the *Rimerock Deep* to the *Molting Hollow* — with
+  their own signature legend, affix pool and color, guaranteed from the
+  site's miniboss and favored on chest drops.
 - **Progression**: XP curve, level-ups, skill ranks, kingdom guardian
   progress, autosave to `localStorage` (continue from the title screen).
 - **Combat**: click-to-move / click-to-attack, hold-LMB streaming, crits,

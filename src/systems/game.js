@@ -32,6 +32,7 @@ import { HUD } from '../ui/hud.js';
 import { initMinimap, drawMinimap, drawBigMap, toggleBigMap, hideBigMap, bigMapOpen } from '../ui/minimap.js';
 import { Screens } from '../ui/screens.js';
 import { saveGame, loadSave, loadSettings, saveSettings } from './save.js';
+import { siteFor } from '../data/dungeon-loot.js';
 import { RNG } from '../utils/rng.js';
 import { dist2D, clamp, randomSeedString } from '../utils/math.js';
 
@@ -717,6 +718,14 @@ export class Game {
       this.loot.spawnItem(pos.x + (Math.random() - 0.5) * 2, pos.z + (Math.random() - 0.5) * 2, opts);
       if (enemy.isBoss) this.loot.spawnItem(pos.x + 1.2, pos.z + 0.8, { ilvl: opts.ilvl, forceRarity: 'legendary' });
     }
+    // cave minibosses drop their site's exclusive piece, guaranteed
+    if (enemy.group === 99) {
+      const site = this._currentSite();
+      if (site) {
+        this.loot.spawnItem(pos.x + 0.8, pos.z, { ilvl: (this.world.ilvl || 8) + 4, forceRarity: 'legendary', site });
+        this.hud.announce(`The ${site.theme} yields its exclusive!`, '#a87bff');
+      }
+    }
 
     // remove mesh (fade via scale)
     enemy.mesh.scale.setScalar(0.01);
@@ -777,15 +786,29 @@ export class Game {
     if (!res.ok && res.reason === 'mana') this.audio.play('uiError');
   }
 
+  // The current area's exclusive-loot site, if this is a cave or dungeon.
+  _currentSite() {
+    const t = this.currentArea?.type;
+    const kid = this.currentRegion;
+    if (!kid) return null;
+    if (t === 'kingdomCave' || (this.state === 'dungeon' && t === 'cave')) return siteFor(kid, 'cave');
+    if (t === 'kingdomDungeon') return siteFor(kid, 'dungeon');
+    return null;
+  }
+
   openChestAt(chest) {
     if (!openChest(chest, this)) return;
     notifyChestOpened(this);
     const n = this.rngLocal ? this.rngLocal.int(2, 3) : 2;
     const ilvl = (this.state === 'region' || this.state === 'overworld' ? this.world.ilvl : this.areaDepth * 4) + Math.floor((this.player?.level || 1) / 2) + 2;
+    const site = this._currentSite();
     for (let i = 0; i < n; i++) {
-      const opts = { ilvl, minRarity: Math.random() < 0.25 ? 'rare' : 'magic' };
+      const opts = { ilvl, minRarity: Math.random() < 0.25 ? 'rare' : 'magic', site };
       if (Math.random() < 0.1) opts.forceRarity = 'legendary';
-      this.loot.spawnItem(chest.position.x + (Math.random() - 0.5) * 2, chest.position.z + 1 + Math.random(), opts);
+      const drop = this.loot.spawnItem(chest.position.x + (Math.random() - 0.5) * 2, chest.position.z + 1 + Math.random(), opts);
+      if (drop && drop.item && drop.item.siteTheme && site && drop.item.rarity === 'legendary') {
+        this.hud.announce(`${drop.item.name} — an exclusive of the ${site.theme}!`, '#a87bff');
+      }
     }
     this.loot.spawnGold(chest.position.x, chest.position.z + 0.5, 15 + ((this.state === 'region' || this.state === 'overworld') ? this.world.ilvl * 3 : this.areaDepth * 10) + Math.random() * 20);
     if (Math.random() < 0.5) this.loot.spawnPotion(chest.position.x, chest.position.z + 0.8, Math.random() < 0.5 ? 'health' : 'mana');
