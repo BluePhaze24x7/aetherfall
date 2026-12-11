@@ -8,6 +8,10 @@ import { FXSystem } from '../world/fx.js';
 import { buildTown } from '../world/town.js';
 import { generateDungeon, MAX_DEPTH } from '../world/dungeon.js';
 import { buildRegion, buildCaveInterior, REGIONS } from '../world/regions.js';
+import { buildKingdom, makeGlobalTerrainFn } from '../world/overworld.js';
+import { BIOMES } from '../data/biomes.js';
+import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors } from '../data/worldmap.js';
+import { MOBS } from '../entities/enemies.js';
 import { Player } from '../entities/player.js';
 import { Enemy } from '../entities/enemies.js';
 import { ProjectileSystem } from '../entities/projectiles.js';
@@ -32,6 +36,9 @@ const REGION_ORDER = ['forest', 'swamp', 'mountain'];
 const CAVE_LABELS = ['Skarnroot Warrens', 'Embershaft Hollow', 'The Whispering Deep'];
 const REGION_GATE_BOSS = { forest: null, swamp: 'forest', mountain: 'swamp' }; // key whose boss must die
 const RIFT_GATE_BOSS = 'mountain'; // Rift of Depths opens after the mountain guardian falls
+
+// Precompute authored kingdom centers once (the continent layout is static).
+for (const _k of KINGDOMS) Object.assign(_k, kingdomCenter(_k), { _cx: kingdomCenter(_k).x, _cz: kingdomCenter(_k).z });
 
 export class Game {
   constructor() {
@@ -63,6 +70,7 @@ export class Game {
     // per-session caches so regions stay identical across re-entry
     this.regionSeeds = {};          // regionId -> seed string
     this.regionProgress = {};       // regionId -> { bossKilled, openedChests:Set, clearedSpawns:Set }
+    this._kingdomCacheMap = new Map(); // kingdomId -> { heightAt, weightAt }
     this.cursorWorld = new THREE.Vector3();
     this.cursorDir = new THREE.Vector3(0, 0, 1);
 
@@ -103,7 +111,7 @@ export class Game {
 
   _bindWindow() {
     window.addEventListener('wheel', (e) => {
-      if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region') this.engine.zoom(e.deltaY * 0.01);
+      if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') this.engine.zoom(e.deltaY * 0.01);
     }, { passive: true });
   }
 
@@ -197,6 +205,67 @@ export class Game {
       this.sun.color.setHex(0xcfd8f0); this.sun.intensity = 0.95;
       this.audio.startAmbience(55, 'town');
       this.state = 'town';
+    } else if (desc.type === 'kingdom') {
+      this.state = 'overworld';
+      this.areaDepth = 0;
+      const king = KINGDOM_BY_ID[desc.kingdom];
+      this.currentRegion = king.id;
+      const idOrder = KINGDOMS.findIndex((k) => k.id === king.id);
+      this.stats.deepestRegion = Math.max(this.stats.deepestRegion || 0, Math.min(3, Math.ceil(idOrder / 8)));
+      const heightFns = this._kingdomHeightFns(king);
+      const worldOpts = { biomes: BIOMES, neighbors: kingdomNeighbors(king).map((id) => KINGDOM_BY_ID[id]) };
+      this.world = buildKingdom(king, heightFns, worldOpts);
+      // Deterministic spawn plan from the kingdom's families and biomes
+      // (needs the village spot + guardian shrine built by the world).
+      const spawnRng = new RNG(`spawn:${king.id}`);
+      const vspot = this.world.village.spot;
+      const gpos = this.world.shrinePos;
+      const spawnPlan = [];
+      let chestBudget = 4;
+      for (let gi = 0; gi < 12; gi++) {
+        const a = spawnRng.float(0, Math.PI * 2);
+        const r = spawnRng.float(KINGDOM_SIZE * 0.2, KINGDOM_SIZE * 0.46);
+        const x = king._cx + Math.cos(a) * r, z = king._cz + Math.sin(a) * r;
+        // avoid the village plaza, borders and the guardian arena
+        if (dist2D(x, z, vspot.x, vspot.z) < 42) continue;
+        if (Math.abs(x - king._cx) > KINGDOM_SIZE / 2 - 18 || Math.abs(z - king._cz) > KINGDOM_SIZE / 2 - 18) continue;
+        if (gpos && dist2D(x, z, gpos.x, gpos.z) < 34) continue;
+        const y = heightFns[king.id].heightAt(x, z);
+        // pick a monster whose family thrives in the dominant biome here
+        const w = heightFns[king.id].weightAt(x, z);
+        const bi = w > 0.5 ? 0 : spawnRng.chance(0.25) ? 1 : 0;
+        const mobId = this._pickKingdomMob(king, bi, spawnRng.fork(gi * 7 + 1));
+        if (!mobId) continue;
+        const group = spawnPlan.length;
+        const elite = spawnRng.chance(0.18);
+        const n = spawnRng.int(1, 3) + (elite ? 1 : 0);
+        for (let j = 0; j < n; j++) {
+          spawnPlan.push({ mob: mobId, x: x + spawnRng.float(-7, 7), z: z + spawnRng.float(-7, 7), y, group, elite: elite && j === 0 });
+        }
+        // treasure buried near some groups
+        if (chestBudget > 0 && spawnRng.chance(0.45)) {
+          chestBudget--;
+          const cxp = x + spawnRng.float(-14, 14), czp = z + spawnRng.float(-14, 14);
+          spawnPlan.push({ mob: mobId, x: cxp, z: czp, y, group, elite: false, chest: true });
+        }
+      }
+      this.world.spawnPlan = spawnPlan;
+      const th = this.world.theme;
+      const lt = this.world.lighting;
+      this.engine.setFog(th.fog, lt.fogNear, lt.fogFar);
+      this.hemi.color.setHex(th.ambient).lerp(new THREE.Color(0xffffff), 0.45);
+      this.hemi.intensity = 1.1;
+      this.hemi.groundColor.setHex(th.ground).lerp(new THREE.Color(0xffffff), 0.2);
+      this.amb.color.setHex(th.wall).lerp(new THREE.Color(0xffffff), 0.3);
+      this.amb.intensity = lt.ambInt;
+      this.sun.color.setHex(th.sunColor);
+      this.sun.intensity = lt.sunInt;
+      this.audio.startAmbience(48, 'dark');
+      this._regionCache = this.regionProgress[king.id] ||
+        (this.regionProgress[king.id] = { bossKilled: false, openedChests: new Set(), clearedGroups: new Set(), caves: {} });
+      this._regionCache.caves = this._regionCache.caves || {};
+      this._subCache = this._getSubCache('main');
+      this._spawnRegionEnemies();
     } else if (desc.type === 'region' || desc.type === 'cave') {
       this.state = 'region';
       this.areaDepth = 0;
@@ -277,7 +346,9 @@ export class Game {
     // (re)attach interactables for region worlds handled in _bindRegionWorld
     this.hud.setAreaName(this.world.name);
     this.hud.showGameHUD();
-    if (this.state === 'dungeon' || this.state === 'region') this.hud.announce(this.world.name, '#cbbfe8');
+    if ((this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') && this.currentArea.type !== 'kingdom') {
+      this.hud.announce(this.world.name, '#cbbfe8');
+    }
     this.active = true;
     if (!isNewGame) this._autosave();
   }
@@ -365,6 +436,22 @@ export class Game {
         labels.push({ x: p.x, z: p.z, y: 3.6, text: open ? `✨ ${name} (${sub})` : p.depth === 1 ? `🔒 ${name} — topple the Skarnweld guardian` : `🔒 Sealed`, color: open ? '#9affd9' : '#776a8a' });
       }
       labels.push({ x: 10, z: 12, y: 2.6, text: '🔥 Hearth Forge — stand close to refill flasks', color: '#ffb37a' });
+    } else if (this.currentArea?.type === 'kingdom') {
+      const v = this.world.village.spot;
+      labels.push({ x: v.x, z: v.z, y: 6.5, text: `🏘 ${this.world.kingdom.town.name}`, color: '#ffd98a' });
+      for (const it of this.world.interactables) {
+        if (it.kind === 'hearth' || it.kind === 'waystone' || it.kind === 'merchant' || it.kind === 'notice') {
+          labels.push({ x: it.x, z: it.z, y: 3.6, text: it.label, color: '#cbbfe8' });
+        }
+      }
+      if (this.world.shrinePos && this.world.kingdom.guardian) {
+        const prog = this.regionProgress[this.currentRegion];
+        const killed = prog?.bossKilled;
+        labels.push({ x: this.world.shrinePos.x, z: this.world.shrinePos.z, y: 8.5, text: killed ? `⚔ ${this.world.kingdom.name} — guardian fell` : `⚔ Shrine of the ${this.world.kingdom.guardian.name} — approach to rouse it`, color: killed ? '#5a7a5a' : '#ff8a7a' });
+      }
+      for (const c of this.chests) {
+        labels.push({ x: c.position.x, z: c.position.z, y: 1.6, text: '🎁 Chest', color: '#ffd24a' });
+      }
     } else {
       const exit = this.world.portals[0];
       labels.push({ x: exit.x, z: exit.z, y: 3.4, text: this.currentArea.type === 'cave' ? '🕳 Back to the slopes' : '🌀 Return to Hearthvale', color: '#7ad9ff' });
@@ -511,7 +598,7 @@ export class Game {
     // item drop chance — elites & bosses much higher
     const itemChance = enemy.isBoss ? 1 : enemy.elite ? 0.45 : 0.09;
     if (Math.random() < itemChance) {
-      const lootIlvl = (this.state === 'region' ? this.world.ilvl : this.areaDepth * 4) || 1;
+      const lootIlvl = (this.state === 'region' || this.state === 'overworld' ? this.world.ilvl : this.areaDepth * 4) || 1;
     const opts = { ilvl: lootIlvl + Math.floor(this.player.level / 2) + (this.rngLocal?.int(0, 2) || 0) };
       if (enemy.isBoss) opts.forceRarity = Math.random() < 0.5 ? 'legendary' : 'rare';
       else if (enemy.elite) opts.minRarity = 'rare';
@@ -528,6 +615,17 @@ export class Game {
   }
 
   onBossDefeated() {
+    // Kingdom guardian: the realm rests; mark progress.
+    if (this.state === 'overworld' && this.currentArea?.type === 'kingdom') {
+      const prog = this.regionProgress[this.currentRegion];
+      if (prog && !prog.bossKilled) {
+        prog.bossKilled = true;
+        this.hud.announce(`${this.world.kingdom.name}'s guardian has fallen`, '#ffd24a');
+        this.hud.announce('Find its waystone and attune it — then the roads are yours', '#9affd9');
+        this._autosave();
+      }
+      return;
+    }
     // Region guardian: unlock the next portal back in town.
     if (this.state === 'region') {
       if (!this.world.isCave) {
@@ -570,13 +668,13 @@ export class Game {
   openChestAt(chest) {
     if (!openChest(chest, this)) return;
     const n = this.rngLocal ? this.rngLocal.int(2, 3) : 2;
-    const ilvl = (this.state === 'region' ? this.world.ilvl : this.areaDepth * 4) + Math.floor((this.player?.level || 1) / 2) + 2;
+    const ilvl = (this.state === 'region' || this.state === 'overworld' ? this.world.ilvl : this.areaDepth * 4) + Math.floor((this.player?.level || 1) / 2) + 2;
     for (let i = 0; i < n; i++) {
       const opts = { ilvl, minRarity: Math.random() < 0.25 ? 'rare' : 'magic' };
       if (Math.random() < 0.1) opts.forceRarity = 'legendary';
       this.loot.spawnItem(chest.position.x + (Math.random() - 0.5) * 2, chest.position.z + 1 + Math.random(), opts);
     }
-    this.loot.spawnGold(chest.position.x, chest.position.z + 0.5, 15 + (this.state === 'region' ? this.world.ilvl * 3 : this.areaDepth * 10) + Math.random() * 20);
+    this.loot.spawnGold(chest.position.x, chest.position.z + 0.5, 15 + ((this.state === 'region' || this.state === 'overworld') ? this.world.ilvl * 3 : this.areaDepth * 10) + Math.random() * 20);
     if (Math.random() < 0.5) this.loot.spawnPotion(chest.position.x, chest.position.z + 0.8, Math.random() < 0.5 ? 'health' : 'mana');
   }
 
@@ -591,7 +689,7 @@ export class Game {
       saveSettings({ muted });
       this.hud.announce(muted ? 'Muted' : 'Unmuted', '#9a8fae');
     }
-    if ((input.consumed('Escape')) && (this.state === 'town' || this.state === 'dungeon' || this.state === 'region')) this.togglePause();
+    if ((input.consumed('Escape')) && (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld')) this.togglePause();
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -608,7 +706,7 @@ export class Game {
       this.cursorDir.set((ground.x - this.player.mesh.position.x) / d, 0, (ground.z - this.player.mesh.position.z) / d);
     }
 
-    const held = this.state === 'town' || this.state === 'dungeon' || this.state === 'region';
+    const held = this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld';
 
     // movement: hold LMB
     if (input.mouseDown && input.mouseButton === 0 && held && !this.player.dead) {
@@ -631,8 +729,13 @@ export class Game {
       if (input.consumed('KeyE')) this.player.usePotion('mana');
       if (input.consumed('KeyI')) this.hud.toggleInventory();
       if (input.consumed('Space')) {
-        if (this.state === 'dungeon' || this.state === 'region') { this.enterArea({ type: 'town' }); this.audio.play('portal'); }
-        else this.hud.announce('You are already in Hearthvale', '#9a8fae');
+        if (this.state === 'dungeon' || this.state === 'region' || (this.state === 'overworld' && this.currentArea.type !== 'kingdom')) {
+          this.enterArea({ type: 'town' }); this.audio.play('portal');
+        } else if (this.currentArea?.type === 'kingdom') {
+          this.hud.announce('Walk onward — or attune a Waystone to fast travel', '#9a8fae');
+        } else {
+          this.hud.announce('You are already in Hearthvale', '#9a8fae');
+        }
       }
     }
 
@@ -671,14 +774,14 @@ export class Game {
     this._checkInteractables();
 
     // boss arena trigger (dungeons and regions)
-    if ((this.state === 'dungeon' || this.state === 'region') && !this.bossSpawned && this.world.bossPos) {
+    if ((this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') && !this.bossSpawned && this.world.bossPos) {
       if (!this._regionCache || !this._regionCache.bossKilled) {
         const d = dist2D(this.world.bossPos.x, this.world.bossPos.z, this.player.mesh.position.x, this.player.mesh.position.z);
         if (d < this.world.bossArena) this._spawnBoss();
       }
     }
     // region groups stay cleared even if the player flees back to town
-    if (this.state === 'region' && this.world.spawnPlan && this._subCache) {
+    if ((this.state === 'region' || this.state === 'overworld') && this.world.spawnPlan && this._subCache) {
       const cache = this._subCache;
       for (let i = 0; i < this.world.spawnPlan.length; i++) {
         if (cache.clearedGroups.has(i)) continue;
@@ -690,8 +793,8 @@ export class Game {
         cache.clearedGroups.add(99);
       }
     }
-    // swamp poison pools
-    if (this.state === 'region' && this.world.hazards && !this.player.dead) {
+    // hazard pools (swamp poison, ember lava, dune quicksand,...)
+    if ((this.state === 'region' || this.state === 'overworld') && this.world.hazards && !this.player.dead) {
       const pp = this.player.mesh.position;
       this._hazardAcc = (this._hazardAcc || 0) + dt;
       for (const pool of this.world.hazards) {
@@ -827,10 +930,31 @@ export class Game {
     }
   }
 
+  // Terrain samplers for a kingdom: its own cell plus 8-way neighbors, kept
+  // for the session so borders stay continuous while walking between cells.
+  _kingdomHeightFns(king) {
+    const want = [king, ...kingdomNeighbors(king).map((id) => KINGDOM_BY_ID[id])];
+    for (const k of want) {
+      if (!this._kingdomCacheMap.has(k.id)) {
+        this._kingdomCacheMap.set(k.id, makeGlobalTerrainFn(BIOMES[k.biomes[0]], BIOMES[k.biomes[1]], k._cx, k._cz, king.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 97));
+      }
+    }
+    return Object.fromEntries(want.map((k) => [k.id, this._kingdomCacheMap.get(k.id)]));
+  }
+
+  // Kingdom monsters belong to the kingdom's families AND the local biome's
+  // families, so undead don't roam the dunes and beasts don't stalk the lava.
+  _pickKingdomMob(kingdom, biomeIndex, rng) {
+    const fams = new Set(BIOMES[kingdom.biomes[biomeIndex]].families);
+    const pool = Object.entries(MOBS).filter(([, m]) => kingdom.families.includes(m.family) && fams.has(m.family));
+    if (!pool.length) return Object.entries(MOBS)[0][0];
+    return rng.pick(pool)[0];
+  }
+
   _spawnBoss() {
     this.bossSpawned = true;
     const bossId = this.world.theme.boss;
-    const bossDepth = this.state === 'region' ? (this.world.mobDepth || 2) : this.areaDepth;
+    const bossDepth = (this.state === 'region' || this.state === 'overworld') ? (this.world.mobDepth || 2) : this.areaDepth;
     const boss = new Enemy(this, null, this.world.bossPos.x, this.world.bossPos.z, { depth: bossDepth, boss: bossId });
     this.enemies.push(boss);
     this.bossEnemy = boss;
