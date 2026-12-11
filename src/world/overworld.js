@@ -281,8 +281,13 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
   g.add(ground);
 
   // ---- village ----
+  // Exit angles: local directions outgoing roads leave the plaza (toward each
+  // neighbor's village) so buildings keep corridors clear and palisade gates
+  // open exactly where the roads pass through.
+  const neighborSpots = (ctx.neighbors || []).map((nk) => nk._village || findVillageSpot(heightAt, nk._cx, nk._cz, rng.fork()));
+  const exitAngles = neighborSpots.map((s) => Math.atan2(s.z - villageSpot.z, s.x - villageSpot.x));
   const villageRng = new RNG(`village:${kingdom.id}`);
-  const village = buildVillage(kingdom, heightAt, villageRng);
+  const village = buildVillage(kingdom, heightAt, villageRng, exitAngles);
   const vY = stilts ? villageY + 2.2 : villageY;
   village.group.position.set(villageSpot.x, vY, villageSpot.z);
   g.add(village.group);
@@ -408,15 +413,18 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     });
   }
 
-  // ---- roads to neighbors ----
+  // ---- roads to neighbors: plaza ring-road edge → gate → neighbor ring edge ----
   const roadMeshes = [];
-  if (ctx.neighbors) {
-    for (const nk of ctx.neighbors) {
-      const targetVillage = nk._village || findVillageSpot(heightAt, nk._cx, nk._cz, rng.fork());
-      nk._village = targetVillage; // persist so the neighbor's road meets ours
-      roadMeshes.push(buildRoad(g, villageSpot, targetVillage, heightAt, rng.fork()));
-    }
-  }
+  const roadData = []; // { from, to } world points, used for POI paths + water exclusion
+  ctx.neighbors?.forEach((nk, i) => {
+    const targetVillage = neighborSpots[i] || (nk._village = findVillageSpot(heightAt, nk._cx, nk._cz, rng.fork()));
+    nk._village = targetVillage; // persist so the neighbor's road meets ours
+    const ca = exitAngles[i] ?? Math.atan2(targetVillage.z - villageSpot.z, targetVillage.x - villageSpot.x);
+    const from = { x: villageSpot.x + Math.cos(ca) * 8.0, z: villageSpot.z + Math.sin(ca) * 8.0 };
+    const to = { x: targetVillage.x - Math.cos(ca) * 8.0, z: targetVillage.z - Math.sin(ca) * 8.0 };
+    roadMeshes.push(buildRoad(g, from, to, heightAt, rng.fork()));
+    roadData.push({ from, to });
+  });
 
   // ---- guardian shrine position must be known before roads/chests avoid it;
   // rebuilt per-life so the boss can rise from it ----
@@ -568,15 +576,18 @@ function pickLighting(A, B, me) {
   };
 }
 
-// Ribbon road with stones along the way; hugs terrain.
+// Ribbon road with stones along the way; hugs terrain. Jitter fades near the
+// endpoints so the road leaves the plaza in a clean corridor and lands on the
+// far village's ring road.
 function buildRoad(parent, from, to, heightAt, rng) {
   const verts = [];
   const N = 14;
   const pts = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N;
-    const x = from.x + (to.x - from.x) * t + rng.float(-6, 6);
-    const z = from.z + (to.z - from.z) * t + rng.float(-6, 6);
+    const jitter = Math.sin(t * Math.PI) * 6;
+    const x = from.x + (to.x - from.x) * t + rng.float(-jitter, jitter);
+    const z = from.z + (to.z - from.z) * t + rng.float(-jitter, jitter);
     pts.push({ x, z, y: heightAt(x, z) + 0.12 });
   }
   for (let i = 0; i < N; i++) {

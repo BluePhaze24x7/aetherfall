@@ -16,12 +16,47 @@ const KIND_STYLES = {
   cliff:   { buildings: 5,  wall: false, palette: [0x6a5a44, 0x5a4a3a], roofs: [0x3a6a4a, 0x7a5a3a] },
 };
 
-export function buildVillage(kingdom, heightAt, rng) {
+// exitAngles: local (radians) directions the outgoing roads leave the plaza.
+// Buildings keep clear of those corridors, the palisade gets gates there, and
+// cobble spokes connect the ring road to each gate.
+export function buildVillage(kingdom, heightAt, rng, exitAngles = []) {
   const g = new THREE.Group();
   const style = KIND_STYLES[kingdom.town.kind] || KIND_STYLES.village;
   const buildings = [];
   const interactables = [];
   const torches = [];
+
+  const angDist = (a, b) => {
+    let d = Math.abs(a - b) % (Math.PI * 2);
+    return d > Math.PI ? Math.PI * 2 - d : d;
+  };
+  const inCorridor = (a, margin = 0.52) => exitAngles.some((ca) => angDist(a, ca) < margin);
+
+  // ---- ring road around the plaza (props sit inside, huts outside) ----
+  const ringRoad = new THREE.Mesh(
+    new THREE.RingGeometry(7.0, 8.5, 40),
+    stdMat(0x8a7a5a, { roughness: 1 })
+  );
+  ringRoad.rotation.x = -Math.PI / 2;
+  ringRoad.position.y = 0.04;
+  ringRoad.receiveShadow = true;
+  g.add(ringRoad);
+  const plazaDisc = new THREE.Mesh(new THREE.CircleGeometry(7.0, 36), stdMat(0x7d7263, { roughness: 1 }));
+  plazaDisc.rotation.x = -Math.PI / 2;
+  plazaDisc.position.y = 0.03;
+  plazaDisc.receiveShadow = true;
+  g.add(plazaDisc);
+
+  // cobbled spokes from ring road out to each gate
+  const edgeR = style.wall ? 17 : 13.5;
+  for (const ca of exitAngles) {
+    const spoke = new THREE.Mesh(new THREE.PlaneGeometry(1.2, edgeR - 7.5), stdMat(0x8a7a5a, { roughness: 1 }));
+    spoke.rotation.set(-Math.PI / 2, 0, -ca - Math.PI / 2);
+    const midR = (7.5 + edgeR) / 2;
+    spoke.position.set(Math.cos(ca) * midR, 0.05, Math.sin(ca) * midR);
+    spoke.receiveShadow = true;
+    g.add(spoke);
+  }
 
   // center plaza: hearth fire
   const hearth = new THREE.Group();
@@ -81,10 +116,10 @@ export function buildVillage(kingdom, heightAt, rng) {
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshBasicMaterial({ color: 0xd8d0b8 }));
   paper.position.set(0, 1.5, 0.075);
   board.add(bPlank, l1, l2, paper);
-  board.position.set(-3.0, 0, -4.6);
+  board.position.set(-4.3, 0, -6.8);
   board.rotation.y = Math.PI * 0.25;
   g.add(board);
-  interactables.push({ kind: 'notice', x: -3.0, z: -4.6, radius: 2.2, label: `Notice board — ${kingdom.name}` });
+  interactables.push({ kind: 'notice', x: -4.3, z: -6.8, radius: 2.2, label: `Notice board — ${kingdom.name}` });
 
   // Lorekeeper: robed archivist by the notice board — speaks the kingdom chronicle
   const keeper = new THREE.Group();
@@ -100,22 +135,31 @@ export function buildVillage(kingdom, heightAt, rng) {
   const keeperLight = new THREE.PointLight(0xffd24a, 3, 6, 2);
   keeperLight.position.set(0.3, 1.3, 0.3);
   keeper.add(robe, head, hood, book, keeperLight);
-  keeper.position.set(1.8, 0, -4.2);
+  keeper.position.set(2.6, 0, -6.0);
   keeper.rotation.y = Math.PI * 0.8;
   g.add(keeper);
   g.userData.keeperBook = book;
-  interactables.push({ kind: 'lorekeeper', x: 1.8, z: -4.2, radius: 2.6, label: 'Lorekeeper — ask about this land' });
+  interactables.push({ kind: 'lorekeeper', x: 2.6, z: -6.0, radius: 2.6, label: 'Lorekeeper — ask about this land' });
 
-  // buildings around the plaza
+  // buildings around the ring road — clear of each other and of road corridors
   const n = style.buildings;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.float(-0.18, 0.18);
-    const r = rng.float(9, style.grand ? 15 : 12);
+  const placed = [];
+  const slot = (Math.PI * 2) / (n + exitAngles.length);
+  let placedCount = 0;
+  for (let i = 0; placedCount < n && i < n + exitAngles.length; i++) {
+    // interleave slots so each road corridor keeps a gap
+    const base = i * slot + rng.float(-0.1, 0.1);
+    if (inCorridor(base, 0.42)) continue;
+    const a = base;
+    const r = rng.float(10.5, style.grand ? 15.5 : 13.5);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (placed.some((b) => Math.hypot(b.x - x, b.z - z) < 5.2)) continue;
+    placed.push({ x, z });
+    placedCount++;
     const hut = buildHut(rng, style);
     hut.position.set(x, 0, z);
     // face the plaza
-    hut.rotation.y = -a + Math.PI / 2;
+    hut.rotation.y = -a - Math.PI / 2;
     if (style.stilts) {
       // whole plaza floats: huts and props ride stilts above flat terrain
       for (const [sx, sz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) {
@@ -126,27 +170,39 @@ export function buildVillage(kingdom, heightAt, rng) {
     }
     g.add(hut);
     buildings.push({ x, z, r: style.stilts ? 3.0 : 2.6 });
-    if (i % 2 === 0) {
+    if (placedCount % 2 === 0) {
       const t = buildTorch();
-      t.position.set(x * 0.82, 0, z * 0.82);
+      t.position.set(x * 0.86, 0, z * 0.86);
       g.add(t); torches.push(t);
     }
   }
 
-  // palisade
+  // palisade with a gate at every road exit
   if (style.wall) {
     const R = 17;
-    const count = 40;
+    const count = 56;
     const seg = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.2, 3.2, 5), stdMat(0x4a3a28), count);
     const m4 = new THREE.Matrix4(); const q = new THREE.Quaternion(); const s = new THREE.Vector3(1, 1, 1); const p = new THREE.Vector3();
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
-      // leave a gate gap facing south (+z)
-      if (a > Math.PI * 0.42 && a < Math.PI * 0.58) { p.set(999, -10, 999); } else { p.set(Math.cos(a) * R, 1.4, Math.sin(a) * R); }
+      const hasGate = exitAngles.some((ca) => angDist(a, ca) < 0.17);
+      if (hasGate) { p.set(999, -10, 999); } else { p.set(Math.cos(a) * R, 1.4, Math.sin(a) * R); }
       q.identity(); m4.compose(p, q, s);
       seg.setMatrixAt(i, m4);
     }
     g.add(seg);
+    // gate posts at each exit
+    for (const ca of exitAngles) {
+      for (const off of [-0.17, 0.17]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 3.8, 6), stdMat(0x3a2e20));
+        post.position.set(Math.cos(ca + off) * R, 1.9, Math.sin(ca + off) * R);
+        post.castShadow = true;
+        g.add(post);
+      }
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc46a }));
+      lamp.position.set(Math.cos(ca) * R, 3.4, Math.sin(ca) * R);
+      g.add(lamp);
+    }
   }
 
   return {
@@ -155,6 +211,7 @@ export function buildVillage(kingdom, heightAt, rng) {
     interactables,
     torches,
     radius: style.wall ? 18 : 13,
+    exitAngles,
     update(dt, time) {
       const f = g.userData.hearthFire;
       f.scale.y = 1 + Math.sin(time * 9) * 0.15;
