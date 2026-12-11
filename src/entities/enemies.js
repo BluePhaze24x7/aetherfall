@@ -157,10 +157,24 @@ export class Enemy {
   update(dt, player) {
     if (!this.alive) return;
     this.animT += dt;
-    this.attackCd = Math.max(0, this.attackCd - dt);
-    this.stagger = Math.max(0, this.stagger - dt);
     this.dt = dt;
     const pos = this.mesh.position;
+    const now = performance.now() / 1000;
+
+    // crowd control: freeze fully stops, root stops movement but allows attacks
+    const frozen = (this.freezeUntil || 0) > now;
+    const rooted = (this.rootUntil || 0) > now;
+    const chilled = (this.chillUntil || 0) > now;
+    if (frozen) {
+      if (!this.frozenMesh) this._applyFrozenTint(true);
+      pos.y = 0;
+      return;
+    }
+    if (this.frozenMesh) this._applyFrozenTint(false);
+    this.attackCd = Math.max(0, this.attackCd - (frozen ? 0 : dt));
+    this.stagger = Math.max(0, this.stagger - dt);
+    const slowMul = chilled ? 0.55 : 1;
+    const canMove = !rooted;
     const d = dist2D(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
 
     // elite/aura animations
@@ -180,14 +194,16 @@ export class Enemy {
     if (player.dead) { this.state = 'idle'; }
     else if (d < engageRange || this.state === 'chase') this.state = 'chase';
 
-    switch (this.def.behavior) {
-      case 'melee': this._meleeAI(dt, player, d, pos); break;
-      case 'caster': this._casterAI(dt, player, d, pos, dSpawn, leashRange); break;
-      case 'charger': this._chargerAI(dt, player, d, pos); break;
-      case 'boss': this._bossAI(dt, player, d, pos); break;
-      case 'bossCaster': this._bossCasterAI(dt, player, d, pos); break;
-      case 'bossCharger': this._bossChargerAI(dt, player, d, pos); break;
-      default: break;
+    if (canMove) {
+      switch (this.def.behavior) {
+        case 'melee': this._meleeAI(dt, player, d, pos, slowMul); break;
+        case 'caster': this._casterAI(dt, player, d, pos, dSpawn, leashRange, slowMul); break;
+        case 'charger': this._chargerAI(dt, player, d, pos, slowMul); break;
+        case 'boss': this._bossAI(dt, player, d, pos, slowMul); break;
+        case 'bossCaster': this._bossCasterAI(dt, player, d, pos, slowMul); break;
+        case 'bossCharger': this._bossChargerAI(dt, player, d, pos, slowMul); break;
+        default: break;
+      }
     }
 
     // world collision
@@ -206,10 +222,10 @@ export class Enemy {
     }
   }
 
-  _meleeAI(dt, player, d, pos) {
+  _meleeAI(dt, player, d, pos, mul = 1) {
     if (this.state === 'chase') {
       if (d > this.def.attackRange) {
-        this._moveToward(pos, player.mesh.position, this.speed);
+        this._moveToward(pos, player.mesh.position, this.speed, mul);
         this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
       } else {
         this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
@@ -223,11 +239,11 @@ export class Enemy {
     }
   }
 
-  _casterAI(dt, player, d, pos, dSpawn, leashRange) {
+  _casterAI(dt, player, d, pos, dSpawn, leashRange, mul = 1) {
     const preferred = 9;
     if (this.state === 'chase' && dSpawn < leashRange) {
-      if (d > preferred + 2) this._moveToward(pos, player.mesh.position, this.speed);
-      else if (d < preferred - 3) this._moveAway(pos, player.mesh.position, this.speed * 0.8);
+      if (d > preferred + 2) this._moveToward(pos, player.mesh.position, this.speed, mul);
+      else if (d < preferred - 3) this._moveAway(pos, player.mesh.position, this.speed * 0.8, mul);
       this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
       if (this.attackCd <= 0 && d < this.def.attackRange) {
         this.attackCd = this.def.attackCd;
@@ -238,7 +254,7 @@ export class Enemy {
     }
   }
 
-  _chargerAI(dt, player, d, pos) {
+  _chargerAI(dt, player, d, pos, mul = 1) {
     if (this.charge) {
       this.charge.t -= dt;
       pos.x += this.charge.dx * 14 * dt;
@@ -265,7 +281,7 @@ export class Enemy {
         this.attackCd = this.def.attackCd + 1.5;
         return;
       }
-      if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, this.speed);
+      if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, this.speed, mul);
       else if (this.attackCd <= 0) {
         this.attackCd = this.def.attackCd;
         this._attack(player);
@@ -273,29 +289,29 @@ export class Enemy {
     } else this._wander(dt, pos);
   }
 
-  _bossAI(dt, player, d, pos) { this._bossCommon(dt, player, d, pos, 'melee'); }
-  _bossChargerAI(dt, player, d, pos) { this._bossCommon(dt, player, d, pos, 'charger'); }
-  _bossCasterAI(dt, player, d, pos) {
-    this._bossCommon(dt, player, d, pos, 'caster');
+  _bossAI(dt, player, d, pos, mul) { this._bossCommon(dt, player, d, pos, 'melee', mul); }
+  _bossChargerAI(dt, player, d, pos, mul) { this._bossCommon(dt, player, d, pos, 'charger', mul); }
+  _bossCasterAI(dt, player, d, pos, mul) {
+    this._bossCommon(dt, player, d, pos, 'caster', mul);
   }
 
-  _bossCommon(dt, player, d, pos, style) {
+  _bossCommon(dt, player, d, pos, style, mul = 1) {
     // Boss phases: below 50% HP enrage (speed + attack rate)
     const enraged = this.hp < this.maxHp * 0.5;
-    const spd = this.speed * (enraged ? 1.35 : 1);
+    const spd = this.speed * (enraged ? 1.35 : 1) * mul;
     this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
 
     if (enraged && Math.random() < dt * 10) this.game.fx.trail(pos.x, 2, pos.z, this.def.glowColor, 1, 0.5, 0.8);
 
     if (style === 'caster') {
-      if (d > 8) this._moveToward(pos, player.mesh.position, spd);
+      if (d > 8) this._moveToward(pos, player.mesh.position, spd, 1);
       if (this.attackCd <= 0 && d < this.def.attackRange) {
         this.attackCd = (enraged ? 1.2 : 1.9);
         this._castAt(player, true);
       }
       return;
     }
-    if (style === 'charger' && !this.charge && this.attackCd <= 0 && d < 14 && d > 4) {
+    if (style === 'charger' && !this.charge && this.attackCd <= 0 && mul >= 1 && d < 14 && d > 4) {
       const ang = this.facing;
       this.charge = { dx: Math.sin(ang), dz: Math.cos(ang), t: 0.9 };
       this.attackCd = 3.5;
@@ -315,7 +331,7 @@ export class Enemy {
       if (this.charge?.t <= 0) this.charge = null;
       else return;
     }
-    if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, spd);
+    if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, spd, 1);
     else if (this.attackCd <= 0) {
       this.attackCd = enraged ? 1.6 : 2.6;
       this._bossSlam(player, pos);
@@ -350,30 +366,46 @@ export class Enemy {
     });
   }
 
-  _moveToward(pos, target, speed) {
-    const dt = this.dt || 0.016;
-    const ang = angleTo(pos.x, pos.z, target.x, target.z);
-    pos.x += Math.sin(ang) * speed * dt;
-    pos.z += Math.cos(ang) * speed * dt;
+  _applyFrozenTint(on) {
+    if (on && !this.frozenMesh) {
+      this.frozenMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(this.def.radius + 0.35, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0x99e5ff, transparent: true, opacity: 0.35, depthWrite: false })
+      );
+      this.frozenMesh.position.y = 1;
+      this.mesh.add(this.frozenMesh);
+    } else if (!on && this.frozenMesh) {
+      this.mesh.remove(this.frozenMesh);
+      this.frozenMesh.geometry.dispose();
+      this.frozenMesh.material.dispose();
+      this.frozenMesh = null;
+    }
   }
 
-  _moveAway(pos, target, speed) {
+  _moveToward(pos, target, speed, mul = 1) {
+    const dt = this.dt || 0.016;
+    const ang = angleTo(pos.x, pos.z, target.x, target.z);
+    pos.x += Math.sin(ang) * speed * mul * dt;
+    pos.z += Math.cos(ang) * speed * mul * dt;
+  }
+
+  _moveAway(pos, target, speed, mul = 1) {
     const dt = this.dt || 0.016;
     const ang = angleTo(pos.x, pos.z, target.x, target.z) + Math.PI;
-    pos.x += Math.sin(ang) * speed * dt;
-    pos.z += Math.cos(ang) * speed * dt;
+    pos.x += Math.sin(ang) * speed * mul * dt;
+    pos.z += Math.cos(ang) * speed * mul * dt;
     this.facing = angleTo(pos.x, pos.z, target.x, target.z);
   }
 
-  _wander(dt, pos) {
+  _wander(dt, pos, mul = 1) {
     this.wanderT -= dt;
     if (this.wanderT <= 0) {
       this.wanderT = 1.5 + Math.random() * 3;
       this.wanderDir = this.rng() < 0.4 ? -1 : Math.random() * Math.PI * 2;
     }
     if (this.wanderDir !== -1) {
-      pos.x += Math.sin(this.wanderDir) * this.speed * 0.35 * dt;
-      pos.z += Math.cos(this.wanderDir) * this.speed * 0.35 * dt;
+      pos.x += Math.sin(this.wanderDir) * this.speed * 0.35 * mul * dt;
+      pos.z += Math.cos(this.wanderDir) * this.speed * 0.35 * mul * dt;
       this.facing = this.wanderDir;
     }
   }
