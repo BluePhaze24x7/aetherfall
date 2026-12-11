@@ -157,7 +157,8 @@ export function generateDungeon(game, depth, seedStr) {
     }
   }
   const wallGeo = new THREE.BoxGeometry(CELL, 4.2, CELL);
-  const wallMat = stdMat(theme.wall, { map: rockTexture(128, '#' + theme.wall.toString(16).padStart(6, '0')) });
+  // material color stays white; per-instance tint carries the theme color
+  const wallMat = stdMat(0xffffff, { roughness: 0.9 });
   const walls = new THREE.InstancedMesh(wallGeo, wallMat, wallCells.length);
   const m4 = new THREE.Matrix4();
   const colTint = new THREE.Color();
@@ -167,7 +168,9 @@ export function generateDungeon(game, depth, seedStr) {
     m4.makeScale(1, h / 4.2, 1);
     m4.setPosition(wx, h / 2 - 0.4, wz);
     walls.setMatrixAt(i, m4);
-    colTint.setHex(theme.wall).multiplyScalar(0.8 + (noise2D(cx * 0.8, cz * 0.8, 7) + 1) * 0.25);
+    // brightness variation around the theme color (0.75..1.25 of full color)
+    const shade = 0.75 + (noise2D(cx * 0.8, cz * 0.8, 7) + 1) * 0.25;
+    colTint.setHex(theme.wall).multiplyScalar(shade);
     walls.setColorAt(i, colTint);
   });
   walls.castShadow = true; walls.receiveShadow = true;

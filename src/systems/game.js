@@ -153,10 +153,14 @@ export class Game {
       this.rngLocal = new RNG(seed);
       this.world = generateDungeon(this, depth, seed);
       const theme = this.world.theme;
-      this.engine.setFog(theme.fog, 28, 75);
-      this.hemi.color.setHex(theme.ambient); this.hemi.intensity = theme.ambientIntensity;
-      this.amb.color.setHex(theme.fog); this.amb.intensity = 0.75;
-      this.sun.color.setHex(theme.sunColor); this.sun.intensity = 0.7;
+      this.engine.setFog(theme.fog, 30, 80);
+      // sky light tinted by theme but kept reasonably bright for vertical faces
+      this.hemi.color.setHex(theme.ambient).lerp(new THREE.Color(0xffffff), 0.55);
+      this.hemi.intensity = 1.15;
+      this.hemi.groundColor.setHex(theme.ground).lerp(new THREE.Color(0xffffff), 0.15);
+      this.amb.color.setHex(theme.wall).lerp(new THREE.Color(0xffffff), 0.3);
+      this.amb.intensity = 1.35;
+      this.sun.color.setHex(theme.sunColor); this.sun.intensity = 1.15;
       this.audio.startAmbience(42, 'dark');
       this.state = 'dungeon';
       this.stats.deepestDepth = Math.max(this.stats.deepestDepth, depth);
