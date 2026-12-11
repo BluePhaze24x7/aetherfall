@@ -35,6 +35,11 @@ Every kingdom has:
   marsh, volcanic, desert, alpine, crystal field, rainforest, coast and more),
   each with its own props, hazards and weather — snow, ash, mist, rain or
   drifting spores.
+- **Fishing and bounties.** Lake kingdoms hide a shoreline lake with a
+  fisher's hut; press **F** at the water's edge to cast a line and play the
+  strike-timing minigame. Every biome stocks its own **46 fish species** —
+  logged in the *Angler's Codex* journal tab — and each lake kingdom posts a
+  one-time **angler's bounty** on its village notice board.
 - **Biome-fitting monsters.** Mob families are authored per kingdom and gated
   by biome: undead and beasts roam the frosthold, plant terrors the deepwood,
   constructs the spires, elementals the ash.

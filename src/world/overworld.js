@@ -334,6 +334,7 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
   for (const L of lakeDefs) {
     const body = buildWaterBody(L.kind, { x: L.x, z: L.z, r: L.r, y: L.y, name: L.name });
     body.name = `${L.name}`;
+    body.kingdomId = kingdom.id;
     body.fishTable = fishTable;
     g.add(body.group);
     // fisher's shack at a shore point

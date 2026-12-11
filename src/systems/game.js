@@ -15,6 +15,7 @@ import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors 
 import { chronicleFor } from '../data/lore.js';
 import { CLASSES } from '../data/classes.js';
 import { REGION_SERVICES } from '../data/services.js';
+import { ALL_FISH } from '../data/fishes.js';
 import { MOBS } from '../entities/enemies.js';
 import { Player } from '../entities/player.js';
 import { Enemy } from '../entities/enemies.js';
@@ -147,6 +148,8 @@ export class Game {
     this.waystones = new Set(['hearthvale']);   // the capital waystone is known from the start
     this.fishingLog = {};
     this.fishingTotal = 0;
+    this.bountyClaimed = {};
+    this._pendingBounty = null;
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
     this.screens.hideAll();
@@ -185,6 +188,7 @@ export class Game {
     this.waystones = new Set(save.waystones || []);
     this.fishingLog = save.fishingLog || {};
     this.fishingTotal = save.fishingTotal || 0;
+    this.bountyClaimed = save.bountyClaimed || {};
     this.player = new Player(this, save.classId);
     this.player.level = save.level;
     this.player.xp = save.xp;
@@ -1377,7 +1381,13 @@ export class Game {
           it._read = true;
           setTimeout(() => { it._read = false; }, 2000);
           const k = KINGDOM_BY_ID[this.currentRegion];
-          if (k) this.hud.announce(`${k.name}: ${k.town.lore}`, '#cbbfe8');
+        if (k) {
+          this.hud.announce(`${k.name}: ${k.town.lore}`, '#cbbfe8');
+          const bounty = this._bountyFor(k);
+          if (bounty) {
+            this._openFishingBounty(k, bounty);
+          }
+        }
         }
       } else if (it.kind === 'lorekeeper') {
         if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._talking) {
@@ -1387,6 +1397,47 @@ export class Game {
         }
       }
     }
+  }
+
+  // ---- fishing bounties ----
+  // Lake kingdoms post a one-time bounty on the board: land the named species
+  // anywhere in the kingdom (waters included) and it pays automatically.
+  _rngFor(seed) {
+    // tiny stable hash so each kingdom always offers the same bounty species
+    let h = 0;
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return (h % 1000) / 1000;
+  }
+
+  _bountyFor(k) {
+    const species = ALL_FISH.filter((f) => f.region.includes(k.name));
+    if (!species.length) return null;
+    const target = species[Math.floor(this._rngFor(k.id) * species.length) % species.length];
+    return { speciesId: target.id, speciesName: target.name, reward: 60 + k.tier * 15 };
+  }
+
+  _openFishingBounty(k, bounty) {
+    if (this.bountyClaimed[k.id]) {
+      this.hud.announce(`The board still shows the ${bounty.speciesName} bounty — thank the guild for the ${bounty.reward}g already paid.`, '#8fb8d8');
+      return;
+    }
+    this._pendingBounty = { kingdomId: k.id, speciesId: bounty.speciesId, reward: bounty.reward };
+    this.hud.announce(`ANGLER'S BOUNTY — the ${k.town.name} guild pays ${bounty.reward}g for your first ${bounty.speciesName}. Land one and it is paid on the spot. (${this.fishingTotal || 0} fish in your Codex — press J.)`, '#4ab8e8');
+  }
+
+  // Called from the fishing resolve path: pays the local bounty if the fish
+  // just landed is the one the guild was asking for.
+  _checkFishingBounty(speciesId) {
+    const b = this._pendingBounty;
+    if (!b || this.bountyClaimed[b.kingdomId] || speciesId !== b.speciesId) return;
+    const near = this.world.nearestWater && this.world.nearestWater(this.player.mesh.position.x, this.player.mesh.position.z);
+    if (!near?.body || near.body.kingdomId !== b.kingdomId) return; // guild only pays for a local catch
+    this.bountyClaimed[b.kingdomId] = true;
+    this.player.gold += b.reward;
+    this._pendingBounty = null;
+    this.audio.play('gold');
+    this.hud.announce(`Bounty complete! The ${b.reward}g clinks into your purse. Seek the board of another lake kingdom.`, '#ffd24a');
+    this._autosave();
   }
 
   // Speaking with a Lorekeeper records the kingdom chronicle in the lore journal.
@@ -1450,6 +1501,7 @@ export class Game {
     if (species.rarity === 'legendary') this.achCounts.fishLegendary = (this.achCounts.fishLegendary || 0) + 1;
     this.fishingLog = this.fishingLog || {};
     this.fishingLog[species.id] = (this.fishingLog[species.id] || 0) + 1;
+    this._checkFishingBounty(species.id);
     this.audio.play('potion');
     const hex = `#${species.color.toString(16).padStart(6, '0')}`;
     const tag = species.rarity !== 'common' ? ` (${species.rarity})` : '';

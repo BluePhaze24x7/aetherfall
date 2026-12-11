@@ -31,6 +31,7 @@ export function saveGame(game) {
       waystones: [...(game.waystones || [])],   // attuned waystone kingdom ids
       fishingLog: game.fishingLog || {},
       fishingTotal: game.fishingTotal || 0,
+      bountyClaimed: game.bountyClaimed || {},
       loreState: game.loreState || { chronicles: {}, relics: {}, readClasses: {} },
       achievements: game.achState || { unlocked: {}, counts: {}, felled: {} },
       playtime: game.stats.playtime,
