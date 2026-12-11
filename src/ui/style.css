@@ -224,9 +224,37 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* minimap-ish info */
 .minimap-info {
-  position: absolute; top: 12px; right: 14px; text-align: right; font-size: 0.75rem;
+  margin-top: 2px; text-align: center; font-size: 0.72rem;
   color: #8a7f9f; line-height: 1.7; pointer-events: none; text-shadow: 0 1px 2px #000;
 }
+
+/* ---- minimap ---- */
+.minimap-wrap {
+  position: absolute; top: 10px; right: 12px; width: 176px;
+  display: flex; flex-direction: column; align-items: center; pointer-events: none;
+}
+.minimap-wrap canvas { border-radius: 50%; box-shadow: 0 0 18px rgba(0,0,0,0.6); }
+.mm-label {
+  margin-top: 3px; font-size: 0.72rem; letter-spacing: 1px; color: #cdbfe8;
+  text-shadow: 0 1px 3px #000; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---- expanded map (T) ---- */
+.bigmap-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px; pointer-events: auto;
+  background: rgba(5, 7, 14, 0.86); backdrop-filter: blur(3px); cursor: pointer;
+}
+.bigmap-overlay canvas {
+  border: 1px solid #4a425e; border-radius: 10px;
+  box-shadow: 0 0 60px rgba(140, 110, 200, 0.25); cursor: default;
+  max-width: 94vw; max-height: 78vh;
+}
+.bm-legend {
+  display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center;
+  font-size: 0.72rem; color: #b8aed0; max-width: 860px; text-shadow: 0 1px 2px #000;
+}
+.bm-hint { font-size: 0.7rem; color: #7a708f; letter-spacing: 1px; }
 
 /* pause overlay dim */
 #pause-screen .menu-buttons { margin-top: 10px; }

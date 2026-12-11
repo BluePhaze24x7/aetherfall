@@ -23,6 +23,7 @@ import { LootSystem } from '../systems/loot.js';
 import { castSkill } from '../systems/skills.js';
 import { buildChest, openChest, updateChests } from '../entities/chests.js';
 import { HUD } from '../ui/hud.js';
+import { initMinimap, drawMinimap, drawBigMap, toggleBigMap, hideBigMap, bigMapOpen } from '../ui/minimap.js';
 import { Screens } from '../ui/screens.js';
 import { saveGame, loadSave, loadSettings, saveSettings } from './save.js';
 import { RNG } from '../utils/rng.js';
@@ -82,6 +83,10 @@ export class Game {
 
     this.hud = new HUD(this);
     this.screens = new Screens(this);
+    initMinimap(this.hud);
+    // minimap/big-map drawing runs here in the main loop — _update early-
+    // returns while modals are open, but the map should stay live.
+    this.engine.addUpdater((dt) => this._updateMap(dt));
 
     const settings = loadSettings();
     this.audio.setMuted(!!settings.muted);
@@ -783,7 +788,14 @@ export class Game {
       saveSettings({ muted });
       this.hud.announce(muted ? 'Muted' : 'Unmuted', '#9a8fae');
     }
+    if (input.consumed('KeyT')) {
+      if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') {
+        toggleBigMap(this.hud);
+        input.endFrame(); return;
+      }
+    }
     if (input.consumed('Escape')) {
+      if (bigMapOpen(this.hud)) { hideBigMap(this.hud); input.endFrame(); return; }
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
       if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
       if (this.hud.loreOverlayOpen) { this.hud.hideJournal(); input.endFrame(); return; }
@@ -795,7 +807,7 @@ export class Game {
       input.endFrame(); return;
     }
     // don't feed gameplay while a modal UI is open
-    if (this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
+    if (bigMapOpen(this.hud) || this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -944,6 +956,63 @@ export class Game {
 
     this.hud.update();
     input.endFrame();
+  }
+
+  // ---- map system: refresh markers ~4×/s, draw minimap + big map ----
+  _updateMap(dt) {
+    this._mapRefresh = (this._mapRefresh || 0) + dt;
+    if (this._mapRefresh > 0.25) {
+      this._mapRefresh = 0;
+      this.hud.mapMarkers = this._collectMapMarkers();
+    }
+    const hud = this.hud;
+    if (!this.active || !this.player) { hideBigMap(hud); return; }
+    drawMinimap(hud);
+    if (bigMapOpen(hud)) drawBigMap(hud);
+  }
+
+  _collectMapMarkers() {
+    const out = [];
+    const w = this.world; if (!w) return out;
+    // villages & towns: hub
+    if (w.village) out.push({ kind: 'hub', x: w.village.spot.x, z: w.village.spot.z, label: this.state === 'town' ? 'Hearthvale' : (w.kingdom?.town?.name || 'Village') });
+    // town region portals
+    for (const key of REGION_ORDER) {
+      const portal = w.regionPortals?.[key];
+      if (portal) out.push({ kind: 'entrance', x: portal.x, z: portal.z, label: REGIONS[key]?.name });
+    }
+    // interactables: waystone, keeper, generic NPC-ish points
+    for (const it of (w.interactables || [])) {
+      if (it.kind === 'waystone') out.push({ kind: 'waystone', x: it.x, z: it.z });
+      else if (it.kind === 'lorekeeper') out.push({ kind: 'keeper', x: it.x, z: it.z });
+    }
+    // cave & dungeon entrances
+    for (const e of (w.entrances || [])) out.push({ kind: 'entrance', x: e.x, z: e.z, label: e.type === 'cave' ? 'Cave' : 'Dungeon' });
+    for (const ce of (w.caveEntrances || [])) out.push({ kind: 'entrance', x: ce.x, z: ce.z, label: 'Cave' });
+    // treasure: unopened chests
+    const cache = this._regionCache;
+    (w.chestPositions || []).forEach((pos, i) => {
+      if (cache?.openedChests?.has(i)) return;
+      out.push({ kind: 'chest', x: pos.x, z: pos.z });
+    });
+    // relic shrines not yet discovered
+    for (const r of (w.loreRelics || [])) {
+      if (this.loreState?.relics?.[r.classId]) continue;
+      out.push({ kind: 'relic', x: r.x, z: r.z, label: 'Relic' });
+    }
+    // kingdom guardian (unfelled)
+    if (w.shrinePos && !cache?.bossKilled) out.push({ kind: 'guardian', x: w.shrinePos.x, z: w.shrinePos.z, label: 'Guardian' });
+    // enemies near the player
+    const p = this.player?.mesh?.position;
+    if (p) {
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const d = dist2D(e.mesh.position.x, e.mesh.position.z, p.x, p.z);
+        if (d > (this.state === 'dungeon' ? 220 : 320)) continue;
+        out.push({ kind: e.isBoss ? 'boss' : e.elite ? 'elite' : 'enemy', x: e.mesh.position.x, z: e.mesh.position.z });
+      }
+    }
+    return out;
   }
 
   _enemyUnderCursor(ground) {

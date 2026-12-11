@@ -22,6 +22,12 @@ export class HUD {
         <div class="hud-area-name" id="area-name"></div>
       </div>
 
+      <div class="minimap-wrap" id="minimap-wrap">
+        <canvas id="minimap" width="176" height="176"></canvas>
+        <div class="mm-label" id="mm-label"></div>
+        <div class="minimap-info" id="info-corner"></div>
+      </div>
+
       <div class="minimap-info" id="info-corner"></div>
 
       <div class="boss-bar" id="boss-bar">
@@ -37,8 +43,8 @@ export class HUD {
 
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
-        <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore journal &nbsp; <b>Space</b> to town<br>
-        <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Esc</b> pause
+        <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore &nbsp; <b>T</b> map<br>
+        <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Space</b> town &nbsp; <b>Esc</b> pause
       </div>
 
       <div class="hud-bar">
@@ -120,13 +126,13 @@ export class HUD {
   }
 
   showGameHUD() {
-    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint, .minimap-info').forEach(el => el.style.display = '');
+    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint, .minimap-wrap').forEach(el => el.style.display = '');
     this.buildSkillBar();
     this.setAreaName(this.game.world?.name || '');
   }
 
   hideGameHUD() {
-    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint').forEach(el => el.style.display = 'none');
+    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint, .minimap-wrap').forEach(el => el.style.display = 'none');
     this.clearWorldLabels();
     this.clearPanels();
   }

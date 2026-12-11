@@ -103,6 +103,13 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   boss per kingdom and multi-phase legacy bosses with enrage and arena slams.
 - **Audio**: 100% synthesized WebAudio — spell SFX, UI feedback, and adaptive
   ambient pads per area. No audio files.
+- **Mapping**: a live round **minimap** tracks landmarks and threats —
+  village hub, waystone, cave/dungeon entrances, the guardian shrine,
+  unopened **treasure** caches, undiscovered **relic** shrines, and nearby
+  enemies (orange dots, elites in red, bosses as red triangles). Press **T**
+  for the expanded continent map: every kingdom you've walked, scroll to
+  zoom, POI labels, and a full legend. Off-screen points of interest clamp
+  to the minimap rim so treasures and quests are always findable.
 
 ## Controls
 
@@ -115,6 +122,7 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
 | Space | Return to town |
 | F | Waystone travel (near a waystone) |
 | Tab | World map (in the overworld) |
+| T | Expanded map — landmarks, treasure & quest indicators |
 | J | Lore journal — chronicles, relics, class folios |
 | Mouse wheel | Zoom |
 | M | Mute |
