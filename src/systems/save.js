@@ -17,6 +17,14 @@ export function saveGame(game) {
       unlockedDepth: game.unlockedDepth,
       kills: game.stats.kills,
       deepestDepth: game.stats.deepestDepth,
+      deepestRegion: game.stats.deepestRegion || 0,
+      regionSeeds: game.regionSeeds || {},
+      regionProgress: game.regionProgress
+        ? Object.fromEntries(Object.entries(game.regionProgress).map(([k, v]) => [k, {
+            bossKilled: !!v.bossKilled,
+            caves: Object.fromEntries(Object.entries(v.caves || {}).map(([ck, cv]) => [ck, { bossKilled: !!cv.bossKilled, openedChests: [...cv.openedChests], clearedGroups: [...cv.clearedGroups] }])),
+          }]))
+        : {},
       playtime: game.stats.playtime,
     };
     localStorage.setItem(KEY, JSON.stringify(data));

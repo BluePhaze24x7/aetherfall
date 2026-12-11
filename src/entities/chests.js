@@ -25,6 +25,9 @@ export function buildChest() {
 export function openChest(chest, game) {
   if (chest.userData.opened) return false;
   chest.userData.opened = true;
+  // mark in the region progress cache so the chest stays looted on re-entry
+  const idx = chest.userData.chestIndex;
+  if (game._regionCache && idx != null) game._regionCache.openedChests.add(idx);
   game.audio.play('chest');
   game.fx.burst({ x: chest.position.x, y: 1, z: chest.position.z, color: 0xffd24a, count: 26, speed: 6, life: 0.6 });
   game.fx.flash({ x: chest.position.x, z: chest.position.z, color: 0xffd24a, intensity: 30, distance: 10, life: 0.5 });

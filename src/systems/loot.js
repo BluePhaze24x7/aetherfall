@@ -94,7 +94,7 @@ export class LootSystem {
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.t += dt;
-      d.mesh.position.y = Math.sin(d.t * 2.5) * 0.08 + 0.05;
+      d.mesh.position.y = (d.mesh.userData.hoverY || 0) + Math.sin(d.t * 2.5) * 0.08 + 0.05;
       d.mesh.rotation.y += dt * 1.2;
 
       const dist = Math.hypot(px - d.x, pz - d.z);

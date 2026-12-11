@@ -163,16 +163,29 @@ export function buildTown(game) {
     g.add(stone);
   }
 
-  // ---- portals to the wilds (depths) ----
-  const portalColors = [0x57ffc2, 0xff6a2a, 0xa87bff];
-  for (let i = 0; i < 3; i++) {
-    const a = -Math.PI / 2 + (i - 1) * 0.55;  // toward the south (camera-facing) side
+  // ---- portals to the wilds: three overworld regions + the Rift of Depths ----
+  const REGION_PORTAL_COLORS = { forest: 0x57ffc2, swamp: 0x9fd44a, mountain: 0x7ab8ff };
+  const regionPortals = {};
+  const regionKeys = ['forest', 'swamp', 'mountain'];
+  for (let i = 0; i < regionKeys.length; i++) {
+    const a = -Math.PI / 2 - 0.75 + i * 0.5;  // south-west arc
     const px = Math.cos(a) * 17, pz = Math.sin(a) * 17;
-    const portal = buildPortal(portalColors[i], 1.7);
+    const key = regionKeys[i];
+    const portal = buildPortal(REGION_PORTAL_COLORS[key], 1.6);
     portal.position.set(px, 0, pz);
     portal.rotation.y = -a + Math.PI / 2;
     g.add(portal);
-    portals.push({ mesh: portal, depth: i + 1, x: px, z: pz });
+    regionPortals[key] = { mesh: portal, key, x: px, z: pz };
+  }
+  // Rift of Depths (dungeon chain), tucked east
+  {
+    const a = -Math.PI / 2 + 1.05;
+    const px = Math.cos(a) * 17, pz = Math.sin(a) * 17;
+    const portal = buildPortal(0x57ffc2, 1.8);
+    portal.position.set(px, 0, pz);
+    portal.rotation.y = -a + Math.PI / 2;
+    g.add(portal);
+    portals.push({ mesh: portal, depth: 1, x: px, z: pz });
   }
 
   // portal name plates are handled by HUD world-labels via game.world.interactables
@@ -187,12 +200,14 @@ export function buildTown(game) {
     bounds: { minX: -TOWN_RADIUS + 2, maxX: TOWN_RADIUS - 2, minZ: -TOWN_RADIUS + 2, maxZ: TOWN_RADIUS - 2 },
     collide: townCollide,
     portals,
+    regionPortals,
     interactables: [
       { x: 10, z: 12, radius: 2.5, label: 'Hearth Forge (stand here to refill flasks)', action: 'forge' },
     ],
     update(dt, time) {
       for (const t of torches) animateTorch(t, time);
       for (const p of portals) animatePortal(p.mesh, dt, time);
+      for (const k of regionKeys) if (regionPortals[k]) animatePortal(regionPortals[k].mesh, dt, time);
       g.userData.fontWater.rotation.z += dt * 0.4;
       motes.userData.update(dt, time);
       if (g.userData.tree) g.userData.tree.rotation.y = Math.sin(time * 0.1) * 0.02;

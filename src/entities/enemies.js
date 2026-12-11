@@ -31,6 +31,60 @@ export const MOBS = {
     xp: 7, gold: [1, 3], attackRange: 1.3, attackCd: 1.1, behavior: 'melee',
     color: 0x7dff8a, glowColor: 0x7dff8a, eyeColor: 0xffffff,
   },
+  // ---- overworld mobs (regions) ----
+  treant: {
+    name: 'Verdant Treant', shape: 'brute', hp: 62, damage: 12, speed: 2.9, radius: 0.85,
+    xp: 26, gold: [5, 14], attackRange: 2.4, attackCd: 2.3, behavior: 'melee',
+    color: 0x3a5a2a, glowColor: 0x8aff9a, eyeColor: 0xd2ffb0,
+  },
+  sprite: {
+    name: 'Grove Sprite', shape: 'witch', hp: 26, damage: 9, speed: 5.0, radius: 0.45,
+    xp: 20, gold: [3, 9], attackRange: 12, attackCd: 2.1, behavior: 'caster',
+    color: 0x2a6a5a, glowColor: 0x5affd2, eyeColor: 0xbdfff0,
+    projectile: { speed: 16, color: 0x5affd2 },
+  },
+  direwolf: {
+    name: 'Direbark Wolf', shape: 'stalker', hp: 30, damage: 10, speed: 8.0, radius: 0.5,
+    xp: 18, gold: [2, 8], attackRange: 1.6, attackCd: 0.9, behavior: 'charger',
+    color: 0x4a3a26, glowColor: 0xffc46a, eyeColor: 0xffaa33,
+  },
+  leech: {
+    name: 'Mirefen Leech Swarm', shape: 'wisp', hp: 20, damage: 8, speed: 6.8, radius: 0.42,
+    xp: 15, gold: [1, 6], attackRange: 1.4, attackCd: 1.0, behavior: 'melee',
+    color: 0x4a5a2a, glowColor: 0xb4ff4a, eyeColor: 0xd2ff8a,
+  },
+  boggart: {
+    name: 'Bog Boggart', shape: 'witch', hp: 42, damage: 12, speed: 3.8, radius: 0.55,
+    xp: 28, gold: [6, 14], attackRange: 11, attackCd: 2.2, behavior: 'caster',
+    color: 0x3a4a22, glowColor: 0x9aff4a, eyeColor: 0xe0ff8a,
+    projectile: { speed: 13, color: 0x9aff4a },
+  },
+  mudfiend: {
+    name: 'Mirefen Mudfiend', shape: 'brute', hp: 110, damage: 17, speed: 2.8, radius: 0.95,
+    xp: 40, gold: [10, 22], attackRange: 2.4, attackCd: 2.4, behavior: 'charger',
+    color: 0x4a4430, glowColor: 0xc9a84a, eyeColor: 0xffd24a,
+  },
+  yaoccho: {
+    name: 'Fen Stone-Troll', shape: 'brute', hp: 140, damage: 20, speed: 2.6, radius: 1.0,
+    xp: 46, gold: [12, 26], attackRange: 2.6, attackCd: 2.6, behavior: 'melee',
+    color: 0x5a6a52, glowColor: 0x8affc9, eyeColor: 0xbdffe0,
+  },
+  frostfang: {
+    name: 'Frostfang Yeti Whelp', shape: 'stalker', hp: 44, damage: 13, speed: 7.6, radius: 0.55,
+    xp: 30, gold: [5, 12], attackRange: 1.7, attackCd: 1.1, behavior: 'melee',
+    color: 0x7a8aa8, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff,
+  },
+  stormcaller: {
+    name: 'Peak Stormcaller', shape: 'witch', hp: 40, damage: 15, speed: 3.6, radius: 0.5,
+    xp: 34, gold: [7, 16], attackRange: 14, attackCd: 2.0, behavior: 'caster',
+    color: 0x4a4a7a, glowColor: 0xcfb6ff, eyeColor: 0xe8dcff,
+    projectile: { speed: 18, color: 0xcfb6ff },
+  },
+  skarn: {
+    name: 'Skarn Golem', shape: 'brute', hp: 160, damage: 22, speed: 2.5, radius: 1.05,
+    xp: 52, gold: [14, 30], attackRange: 2.8, attackCd: 2.7, behavior: 'melee',
+    color: 0x6a5a4a, glowColor: 0xff9a4a, eyeColor: 0xffc46a,
+  },
 };
 
 export const ELITE_MODS = [
@@ -64,10 +118,39 @@ export const BOSSES = {
 };
 export const BOSSES_BY_DEPTH = ['moloch', 'morrigan', 'thornwood'];
 
+// Overworld region guardians.
+const REGION_BOSSES = {
+  treantKing: {
+    id: 'treantKing', name: 'Rootbound Elder, Heart of the Wilds', shape: 'brute', boss: true,
+    hp: 1300, damage: 19, speed: 3.0, radius: 1.8, xp: 550, gold: [130, 280],
+    attackRange: 3.2, attackCd: 2.4, behavior: 'bossCharger',
+    color: 0x2a4a22, glowColor: 0x7dff8a, eyeColor: 0xd2ffb0, bossScale: 1.7,
+  },
+  mireMother: {
+    id: 'mireMother', name: 'Grahanna, Mother of the Mire', shape: 'witch', boss: true,
+    hp: 1150, damage: 17, speed: 4.0, radius: 1.3, xp: 500, gold: [110, 250],
+    attackRange: 15, attackCd: 1.9, behavior: 'bossCaster',
+    color: 0x3a4a20, glowColor: 0xb4ff4a, eyeColor: 0xe0ff8a, bossScale: 1.35,
+  },
+  skarnWeld: {
+    id: 'skarnWeld', name: 'Kazgor the Sky-Shatterer', shape: 'boss', boss: true,
+    hp: 1800, damage: 24, speed: 3.4, radius: 1.7, xp: 700, gold: [170, 340],
+    attackRange: 3.4, attackCd: 2.5, behavior: 'boss',
+    color: 0x4a3a2a, glowColor: 0xff9a4a, eyeColor: 0xffd24a, bossScale: 1.6,
+  },
+  skarnShard: {
+    id: 'skarnShard', name: 'Skarnshard, Keeper of the Deep', shape: 'boss', boss: true,
+    hp: 900, damage: 20, speed: 3.2, radius: 1.3, xp: 420, gold: [90, 200],
+    attackRange: 3.0, attackCd: 2.4, behavior: 'bossCharger',
+    color: 0x3a3a4a, glowColor: 0x7ab8ff, eyeColor: 0xcfe4ff, bossScale: 1.3,
+  },
+};
+Object.assign(BOSSES, REGION_BOSSES);
+
 let uidCounter = 0;
 
 export class Enemy {
-  constructor(game, mobId, x, z, { depth = 1, elite = false, boss = null } = {}) {
+  constructor(game, mobId, x, z, { depth = 1, elite = false, boss = null, group = -1 } = {}) {
     this.game = game;
     this.uid = ++uidCounter;
     this.def = boss ? BOSSES[boss] : MOBS[mobId];
@@ -82,10 +165,13 @@ export class Enemy {
     this.hp = this.maxHp;
     this.damage = Math.round(this.def.damage * scale * (m.damage || 1));
     this.speed = this.def.speed * (m.speed || 1);
-    this.xpValue = Math.round(this.def.xp * (this.elite ? 3 : 1) * (1 + (depth - 1) * 0.3));
+    // regions pass depth values > 4; temper scaling a bit for overworld mobs
+    const xpScale = depth > 4 ? 1 + (depth - 1) * 0.22 : 1 + (depth - 1) * 0.3;
+    this.xpValue = Math.round(this.def.xp * (this.elite ? 3 : 1) * xpScale);
     this.goldValue = this.def.gold;
 
     this.alive = true;
+    this.group = group;
     this.attackCd = 0;
     this.state = 'idle';
     this.spawnX = x; this.spawnZ = z;
@@ -96,7 +182,7 @@ export class Enemy {
     this.rng = () => Math.random();
 
     this.mesh = buildEnemyModel(this.def);
-    this.mesh.position.set(x, 0, z);
+    this.mesh.position.set(x, game.world?.heightAt ? game.world.heightAt(x, z) : 0, z);
     this.facing = Math.random() * Math.PI * 2;
     this.animT = Math.random() * 10;
 
@@ -167,7 +253,6 @@ export class Enemy {
     const chilled = (this.chillUntil || 0) > now;
     if (frozen) {
       if (!this.frozenMesh) this._applyFrozenTint(true);
-      pos.y = 0;
       return;
     }
     if (this.frozenMesh) this._applyFrozenTint(false);
@@ -214,7 +299,10 @@ export class Enemy {
     const moving = this.state === 'chase';
     const bob = moving ? Math.abs(Math.sin(this.animT * this.speed * 1.7)) * 0.08 : 0;
     const breathe = Math.sin(this.animT * 2) * 0.02;
-    if (!this.isBoss) pos.y = bob + breathe;
+    if (!this.isBoss) {
+      const g = this.game.world;
+      pos.y = (g && g.heightAt ? g.heightAt(pos.x, pos.z) : 0) + bob + breathe;
+    }
 
     // fire-aura elite: trail embers
     if (this.elite && this.elite.bonus.aura === 'fire' && Math.random() < dt * 8) {

@@ -17,11 +17,16 @@ export class Engine {
 
     this.camHeight = 26;
     this.camHeightMin = 16;
-    this.camHeightMax = 40;
+    this.camHeightMax = 44;
     this.camPitch = 0.98;                 // radians from horizontal-ish
     this.camYaw = Math.PI * 0.25;         // fixed diagonal view
     this.focus = new THREE.Vector3();
     this.focusTarget = new THREE.Vector3();
+    // Optional height-field support for overworld regions.
+    // world.heightAt(x, z) => y; used for camera follow and cursor raycasts.
+    this.heightAt = null;
+    this.baseY = 0;                       // smoothed focus ground height
+    this.slopeLimit = 1.1;                // max |dh| allowed before collision push
     this.shakeAmount = 0;
     this.shakeTime = 0;
 
@@ -70,11 +75,18 @@ export class Engine {
       this.focus.x = clamp(this.focus.x, b.minX, b.maxX);
       this.focus.z = clamp(this.focus.z, b.minZ, b.maxZ);
     }
+    // Terrain following: smooth the focus toward ground height at focus pos.
+    if (this.heightAt) {
+      const h = this.heightAt(this.focus.x, this.focus.z);
+      this.baseY = damp(this.baseY, h, 8, dt);
+    } else {
+      this.baseY = damp(this.baseY, 0, 8, dt);
+    }
 
     const dist = this.camHeight / Math.tan(this.camPitch);
     const ox = Math.sin(this.camYaw) * dist;
     const oz = Math.cos(this.camYaw) * dist;
-    this.camera.position.set(this.focus.x + ox, this.camHeight, this.focus.z + oz);
+    this.camera.position.set(this.focus.x + ox, this.baseY + this.camHeight, this.focus.z + oz);
 
     // Screen shake
     if (this.shakeTime > 0) {
@@ -84,7 +96,7 @@ export class Engine {
       this.camera.position.y += (Math.random() - 0.5) * s * 0.5;
       this.camera.position.z += (Math.random() - 0.5) * s;
     }
-    this.camera.lookAt(this.focus.x, 1.2, this.focus.z);
+    this.camera.lookAt(this.focus.x, this.baseY + 1.2, this.focus.z);
   }
 
   zoom(delta) {
@@ -96,11 +108,41 @@ export class Engine {
     this.shakeTime = Math.max(this.shakeTime, duration);
   }
 
-  // Project screen coords to the y=0 ground plane.
+  // Project screen coords onto the ground plane (y=0) or a height field.
   screenToGround(mouseNDC) {
     this._raycaster.setFromCamera(mouseNDC, this.camera);
-    const p = this._raycaster.ray.intersectPlane(this._groundPlane, this._hit);
-    return p ? p.clone() : null;
+    if (!this.heightAt) {
+      const p = this._raycaster.ray.intersectPlane(this._groundPlane, this._hit);
+      return p ? p.clone() : null;
+    }
+    // march the ray from the camera and refine against the height field
+    const ray = this._raycaster.ray;
+    const p = new THREE.Vector3();
+    const pm = new THREE.Vector3();
+    let t = 2;
+    const step = 1.5;
+    let prevT = t;
+    const maxT = 400;
+    for (; t < maxT; prevT = t, t += step) {
+      p.copy(ray.origin).addScaledVector(ray.direction, t);
+      const h = this.heightAt(p.x, p.z);
+      if (p.y <= h) {
+        // binary refine between prevT and t
+        let lo = prevT, hi = t;
+        for (let k = 0; k < 16; k++) {
+          const mid = (lo + hi) / 2;
+          pm.copy(ray.origin).addScaledVector(ray.direction, mid);
+          if (pm.y <= this.heightAt(pm.x, pm.z)) hi = mid; else lo = mid;
+        }
+        const fp = ray.origin.clone().addScaledVector(ray.direction, hi);
+        fp.y = this.heightAt(fp.x, fp.z);
+        return fp;
+      }
+    }
+    // ray never came down to terrain (looking at the sky) → project onto plane
+    const pl = ray.origin.clone().addScaledVector(ray.direction, Math.min(maxT, 200));
+    pl.y = this.heightAt(pl.x, pl.z);
+    return pl;
   }
 
   frame(dt, focusObj) {
