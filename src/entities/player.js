@@ -69,8 +69,8 @@ export class Player {
     const b = this.def.base;
     const L = this.level - 1;
     const s = {};
-    s.hp = b.hp + b.hpPerLevel * L + this.equippedStatSum('hp');
-    s.mana = b.mana + b.manaPerLevel * L + this.equippedStatSum('mana');
+    s.hp = b.hp + this.def.hpPerLevel * L + this.equippedStatSum('hp');
+    s.mana = b.mana + this.def.manaPerLevel * L + this.equippedStatSum('mana');
     s.hpRegen = b.hpRegen + L * 0.15 + this.equippedStatSum('hpRegen');
     s.manaRegen = b.manaRegen + L * 0.3 + this.equippedStatSum('manaRegen');
     s.moveSpeed = b.moveSpeed * (1 + this.equippedStatSum('movePct') / 100);

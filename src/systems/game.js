@@ -17,8 +17,8 @@ import { buildChest, openChest, updateChests } from '../entities/chests.js';
 import { HUD } from '../ui/hud.js';
 import { Screens } from '../ui/screens.js';
 import { saveGame, loadSave, loadSettings, saveSettings } from './save.js';
-import { RNG, randomSeedString } from '../utils/rng.js';
-import { dist2D, clamp } from '../utils/math.js';
+import { RNG } from '../utils/rng.js';
+import { dist2D, clamp, randomSeedString } from '../utils/math.js';
 
 const PORTAL_LABELS = {
   1: ['Gloomfen Hollow', 'Depth I'],
@@ -30,6 +30,7 @@ export class Game {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
     this.engine = new Engine(this.canvas);
+    this.scene = this.engine.scene; // convenience alias used by entities
     this.input = new Input(this.canvas);
     this.audio = audio;
     this.fx = new FXSystem(this.engine.scene);
@@ -102,6 +103,7 @@ export class Game {
     this.unlockedDepth = 1;
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
+    this.screens.hideAll();
     this.enterArea({ type: 'town' }, true);
     this.audio.play('portal');
     this.audio.startAmbience(55, 'town');
@@ -124,6 +126,7 @@ export class Game {
     this.player.recomputeStats();
     this.player.refill();
     this.player.mesh.position.set(0, 0, 8);
+    this.screens.hideAll();
     this.enterArea({ type: 'town' }, true);
     this.hud.announce('The aether remembers you', '#a87bff');
   }
@@ -150,10 +153,10 @@ export class Game {
       this.rngLocal = new RNG(seed);
       this.world = generateDungeon(this, depth, seed);
       const theme = this.world.theme;
-      this.engine.setFog(theme.fog, 20, 62);
+      this.engine.setFog(theme.fog, 28, 75);
       this.hemi.color.setHex(theme.ambient); this.hemi.intensity = theme.ambientIntensity;
-      this.amb.color.setHex(theme.fog); this.amb.intensity = 0.5;
-      this.sun.color.setHex(theme.sunColor); this.sun.intensity = 0.55;
+      this.amb.color.setHex(theme.fog); this.amb.intensity = 0.75;
+      this.sun.color.setHex(theme.sunColor); this.sun.intensity = 0.7;
       this.audio.startAmbience(42, 'dark');
       this.state = 'dungeon';
       this.stats.deepestDepth = Math.max(this.stats.deepestDepth, depth);
@@ -281,7 +284,7 @@ export class Game {
   spawnProjectile(opts) { return this.projectiles.spawn(opts); }
 
   dealDamageToEnemy(enemy, amount, { element = 'physical', crit = false, silent = false } = {}) {
-    if (!enemy || !enemy.alive) return;
+    if (!enemy || !enemy.alive || !isFinite(amount) || amount <= 0) return;
     // Immolation burns attackers
     if (this.player.buffs.immolate && element !== 'fire' && dist2D(enemy.mesh.position.x, enemy.mesh.position.z, this.player.mesh.position.x, this.player.mesh.position.z) < 4 && !silent) {
       // handled by zone tick instead
@@ -400,7 +403,6 @@ export class Game {
     if ((input.consumed('Escape')) && (this.state === 'town' || this.state === 'dungeon')) this.togglePause();
 
     if (this.paused || !this.active || !this.player) {
-      this.engine.frame(dt, this.player?.mesh || null);
       input.endFrame();
       return;
     }
@@ -490,7 +492,6 @@ export class Game {
     if (this._saveTimer > 20) { this._saveTimer = 0; this._autosave(); }
 
     this.hud.update();
-    this.engine.frame(dt, this.player.mesh);
     input.endFrame();
   }
 
@@ -553,7 +554,7 @@ export class Game {
 
   _spawnBoss() {
     this.bossSpawned = true;
-    const bossId = BOSSES_BY_DEPTH[Math.min(this.areaDepth, MAX_DEPTH) - 1];
+    const bossId = this.world.theme.boss;
     const boss = new Enemy(this, null, this.world.bossPos.x, this.world.bossPos.z, { depth: this.areaDepth, boss: bossId });
     this.enemies.push(boss);
     this.bossEnemy = boss;

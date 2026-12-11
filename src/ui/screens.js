@@ -109,7 +109,6 @@ export class Screens {
   show(name) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('open'));
     if (name) this.$(name).classList.add('open');
-    else this.current = null;
     this.current = name;
     if (name === 'title-screen') {
       const save = loadSave();

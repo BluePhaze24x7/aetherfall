@@ -9,3 +9,13 @@ canvas.addEventListener('pointerdown', () => {
 
 const game = new Game();
 window.__aetherfall = game; // debugging handle
+
+// Main loop: engine.frame runs registered updaters (Game._update) and renders.
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  game.engine.frame(dt, game.player?.mesh || null);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

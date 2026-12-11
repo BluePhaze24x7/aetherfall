@@ -22,14 +22,14 @@ function baseDamage(game, player, mult) {
 function rollHit(game, player, amount, element) {
   // element affix bonus from items applies to skills of that element
   const map = { fire: 'fire', frost: 'cold', lightning: 'lightning', shadow: 'shadow' };
-  const bonus = s => s;
   const elem = map[element];
   let extra = 0;
-  if (elem && game.player.stats.elemental) extra = game.player.stats.elemental[elem === 'cold' ? 'cold' : elem] || 0;
-  const crit = Math.random() < player.stats.crit;
-  let out = amount + extra * 0.6;
-  if (crit) out *= 1.5 + player.stats.critDmg;
-  return { amount: Math.round(out), crit };
+  if (elem && player.stats?.elemental) extra = player.stats.elemental[elem] || 0;
+  const crit = Math.random() < (player.stats?.crit || 0);
+  let out = (amount || 0) + extra * 0.6;
+  if (crit) out *= 1.5 + (player.stats?.critDmg || 0.5);
+  if (!isFinite(out)) out = 1;
+  return { amount: Math.max(1, Math.round(out)), crit };
 }
 
 function nearestEnemyTo(game, x, z, maxDist = 999, exclude) {

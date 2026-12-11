@@ -10,20 +10,20 @@ import { buildPortal, animatePortal } from '../entities/models.js';
 export const THEMES = [
   {
     id: 'gloomfen', name: 'The Gloomfen Hollow', depth: 1,
-    fog: 0x0a1210, ground: 0x22352a, groundAlt: 0x2c4436, wall: 0x33443c, wallTop: 0x24342c,
-    crystal: 0x57ffc2, torch: 0x77ff99, ambient: 0x223a30, ambientIntensity: 0.55, sunColor: 0x88bbcc,
+    fog: 0x0e1a16, ground: 0x2c4436, groundAlt: 0x385244, wall: 0x3c4f45, wallTop: 0x2c3c34,
+    crystal: 0x57ffc2, torch: 0x77ff99, ambient: 0x2c4a3c, ambientIntensity: 0.85, sunColor: 0x9fd4c4,
     mobs: [['husk', 5], ['stalker', 3], ['wisp', 2]], boss: 'thornwood',
   },
   {
     id: 'emberdeep', name: 'The Emberdeep Catacombs', depth: 2,
-    fog: 0x140a08, ground: 0x3c2620, groundAlt: 0x4a2e24, wall: 0x4c3028, wallTop: 0x33201a,
-    crystal: 0xff7a2a, torch: 0xff9944, ambient: 0x40221a, ambientIntensity: 0.5, sunColor: 0xcc8866,
+    fog: 0x1a0e0a, ground: 0x4a3028, groundAlt: 0x583a2e, wall: 0x583a30, wallTop: 0x3c2822,
+    crystal: 0xff7a2a, torch: 0xff9944, ambient: 0x54302a, ambientIntensity: 0.8, sunColor: 0xdd9977,
     mobs: [['husk', 4], ['brute', 3], ['witch', 3], ['stalker', 2]], boss: 'moloch',
   },
   {
     id: 'stormspire', name: 'The Stormspire Ruins', depth: 3,
-    fog: 0x0c0a16, ground: 0x2a2838, groundAlt: 0x343246, wall: 0x3c3a52, wallTop: 0x292739,
-    crystal: 0xa87bff, torch: 0x99aaff, ambient: 0x2a2844, ambientIntensity: 0.5, sunColor: 0x99aadd,
+    fog: 0x12101e, ground: 0x343246, groundAlt: 0x403e54, wall: 0x464460, wallTop: 0x323046,
+    crystal: 0xa87bff, torch: 0x99aaff, ambient: 0x3a3858, ambientIntensity: 0.8, sunColor: 0xaab4e0,
     mobs: [['witch', 4], ['brute', 3], ['stalker', 3], ['husk', 3]], boss: 'morrigan',
   },
 ];

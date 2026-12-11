@@ -202,6 +202,7 @@ export class HUD {
   }
 
   damageText(x, z, amount, crit = false, element = 'physical') {
+    if (!isFinite(amount)) return;
     const colors = { fire: '#ff8a4a', frost: '#7ad9ff', lightning: '#cfb6ff', shadow: '#c77aff', nature: '#7dff8a', holy: '#ffe9a0', physical: '#ffe0a8' };
     this.showFloatingText(crit ? `${Math.round(amount)}!` : `${Math.round(amount)}`, x, z, crit ? '#ffcc33' : colors[element]);
   }
