@@ -1,5 +1,6 @@
 // localStorage persistence: character state, progress, settings.
-const KEY = 'aetherfall_save_v1';
+const KEY = 'aetherfall_save_v2';
+const LEGACY_KEY = 'aetherfall_save_v1';
 const SETTINGS_KEY = 'aetherfall_settings_v1';
 
 export function saveGame(game) {
@@ -7,7 +8,7 @@ export function saveGame(game) {
     const p = game.player;
     if (!p) return;
     const data = {
-      v: 1,
+      v: 2,
       ts: Date.now(),
       classId: p.classId,
       level: p.level, xp: p.xp, gold: p.gold,
@@ -22,9 +23,12 @@ export function saveGame(game) {
       regionProgress: game.regionProgress
         ? Object.fromEntries(Object.entries(game.regionProgress).map(([k, v]) => [k, {
             bossKilled: !!v.bossKilled,
+            openedChests: [...(v.openedChests || [])],
+            clearedGroups: [...(v.clearedGroups || [])],
             caves: Object.fromEntries(Object.entries(v.caves || {}).map(([ck, cv]) => [ck, { bossKilled: !!cv.bossKilled, openedChests: [...cv.openedChests], clearedGroups: [...cv.clearedGroups] }])),
           }]))
         : {},
+      waystones: [...(game.waystones || [])],   // attuned waystone kingdom ids
       playtime: game.stats.playtime,
     };
     localStorage.setItem(KEY, JSON.stringify(data));
@@ -34,16 +38,23 @@ export function saveGame(game) {
 
 export function loadSave() {
   try {
-    const raw = localStorage.getItem(KEY);
+    // v2 first; fall back to the v1 key and upgrade in place
+    const raw = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || data.v !== 1 || !data.classId) return null;
+    if (!data || !data.classId) return null;
+    if (data.v === 1) {
+      data.v = 2;
+      data.waystones = data.waystones || [];
+      // v1 didn't persist top-level openedChests — restore defaults
+      for (const v of Object.values(data.regionProgress || {})) v.openedChests = v.openedChests || [];
+    }
     return data;
   } catch (e) { return null; }
 }
 
 export function clearSave() {
-  try { localStorage.removeItem(KEY); } catch (e) {}
+  try { localStorage.removeItem(KEY); localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 }
 
 export function saveSettings(s) {

@@ -28,6 +28,8 @@ export class HUD {
 
       <div class="announce" id="announce"></div>
 
+      <div class="waystone-menu" id="waystone-menu" style="display:none"></div>
+
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
         <b>I</b> inventory &amp; gear &nbsp; <b>Space</b> to town<br>
@@ -221,6 +223,42 @@ export class HUD {
       f.el.style.opacity = `${1 - Math.pow(f.t / f.life, 2)}`;
     }
   }
+
+  // ---------- waystone fast travel ----------
+  showWaystoneMenu(entries, currentId, onPick, onClose) {
+    const el = this.$('waystone-menu');
+    el.innerHTML = `
+      <div class="ws-panel">
+        <div class="ws-title">✦ Waystone Travel</div>
+        <div class="ws-list">
+          ${entries.map((e) => `
+            <button class="ws-btn" data-id="${e.id}" ${e.id === currentId ? 'disabled' : ''}>
+              <span class="ws-name">${e.id === currentId ? '✦ ' : ''}${e.name}</span>
+              <span class="ws-meta">${e.id === currentId ? 'you are here' : e.attuned ? `Tier ${e.tier} · ${e.town}` : '🔒 not attuned'}</span>
+            </button>`).join('')}
+        </div>
+        <div class="ws-hint">Walk to a village waystone to attune it · Esc closes</div>
+      </div>`;
+    el.style.display = 'flex';
+    el.querySelectorAll('.ws-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        this.hideWaystoneMenu();
+        onPick(btn.dataset.id);
+      });
+    });
+    this._wsClose = onClose;
+  }
+
+  hideWaystoneMenu() {
+    const el = this.$('waystone-menu');
+    el.style.display = 'none';
+    el.innerHTML = '';
+    const cb = this._wsClose; this._wsClose = null;
+    if (cb) cb();
+  }
+
+  get waystoneMenuOpen() { return this.$('waystone-menu').style.display !== 'none'; }
 
   // ---------- announcements ----------
   announce(text, color = '#eed9a4') {

@@ -71,6 +71,7 @@ export class Game {
     this.regionSeeds = {};          // regionId -> seed string
     this.regionProgress = {};       // regionId -> { bossKilled, openedChests:Set, clearedSpawns:Set }
     this._kingdomCacheMap = new Map(); // kingdomId -> { heightAt, weightAt }
+    this.waystones = new Set();        // attuned fast-travel kingdom ids
     this.cursorWorld = new THREE.Vector3();
     this.cursorDir = new THREE.Vector3(0, 0, 1);
 
@@ -121,6 +122,7 @@ export class Game {
     this.unlockedDepth = 1;
     this.regionSeeds = {};
     this.regionProgress = {};
+    this.waystones = new Set(['hearthvale']);   // the capital waystone is known from the start
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
     this.screens.hideAll();
@@ -152,6 +154,7 @@ export class Game {
         };
       }
     }
+    this.waystones = new Set(save.waystones || []);
     this.player = new Player(this, save.classId);
     this.player.level = save.level;
     this.player.xp = save.xp;
@@ -458,6 +461,10 @@ export class Game {
         const killed = prog?.bossKilled;
         labels.push({ x: this.world.shrinePos.x, z: this.world.shrinePos.z, y: 8.5, text: killed ? `⚔ ${this.world.kingdom.name} — guardian fell` : `⚔ Shrine of the ${this.world.kingdom.guardian.name} — approach to rouse it`, color: killed ? '#5a7a5a' : '#ff8a7a' });
       }
+      for (const lp of this.world.legacyPortals || []) {
+        const open = lp.key === 'rift' ? this.riftUnlocked() : this.regionUnlocked(lp.key);
+        labels.push({ x: lp.x, z: lp.z, y: 4.0, text: open ? `✨ ${lp.label}` : `🔒 ${lp.label} — sealed`, color: open ? '#9affd9' : '#776a8a' });
+      }
       for (const c of this.chests) {
         labels.push({ x: c.position.x, z: c.position.z, y: 1.6, text: '🎁 Chest', color: '#ffd24a' });
       }
@@ -698,7 +705,12 @@ export class Game {
       saveSettings({ muted });
       this.hud.announce(muted ? 'Muted' : 'Unmuted', '#9a8fae');
     }
-    if ((input.consumed('Escape')) && (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld')) this.togglePause();
+    if (input.consumed('Escape')) {
+      if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
+      if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') this.togglePause();
+    }
+    // don't feed gameplay while a modal UI is open
+    if (this.hud.waystoneMenuOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -737,6 +749,10 @@ export class Game {
       if (input.consumed('KeyQ')) this.player.usePotion('health');
       if (input.consumed('KeyE')) this.player.usePotion('mana');
       if (input.consumed('KeyI')) this.hud.toggleInventory();
+      if (input.consumed('KeyF')) {
+        if (this._nearWaystone) this._openWaystoneTravel();
+        else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
+      }
       if (input.consumed('Space')) {
         if (this.state === 'dungeon' || this.state === 'region' || (this.state === 'overworld' && this.currentArea.type !== 'kingdom')) {
           this.enterArea({ type: 'town' }); this.audio.play('portal');
@@ -886,6 +902,40 @@ export class Game {
         }
       }
     }
+    // legacy gateway portals inside kingdom villages
+    if (this.state === 'overworld' && this.world.legacyPortals) {
+      for (const lp of this.world.legacyPortals) {
+        if (!this._portalReady(lp) || dist2D(lp.x, lp.z, p.x, p.z) > 2.4) continue;
+        if (lp.key === 'rift') {
+          if (!this.riftUnlocked()) {
+            if (!lp._warned || performance.now() - lp._warned > 3000) {
+              lp._warned = performance.now();
+              this.hud.announce('Sealed. The Skarnweld guardian bars the Rift of Depths.', '#b3202e');
+            }
+          } else if (!lp._entering) {
+            lp._entering = true;
+            this.audio.play('portal');
+            const seed = randomSeedString();
+            this.enterArea({ type: 'dungeon', depth: 1, seed });
+            setTimeout(() => { if (this.world?.legacyPortals) this.world.legacyPortals.find((l) => l.key === 'rift')._entering = false; }, 500);
+          }
+        } else {
+          if (!this.regionUnlocked(lp.key)) {
+            if (!lp._warned || performance.now() - lp._warned > 3000) {
+              lp._warned = performance.now();
+              this.hud.announce(`Sealed. Defeat the ${REGIONS[REGION_GATE_BOSS[lp.key]].boss.name} first.`, '#b3202e');
+            }
+          } else if (!lp._entering) {
+            lp._entering = true;
+            this.audio.play('portal');
+            const region = lp.key;
+            this.enterArea({ type: 'region', region });
+            setTimeout(() => { const l = this.world?.legacyPortals?.find((x) => x.key === region); if (l) l._entering = false; }, 500);
+            return;
+          }
+        }
+      }
+    }
     // portals
     for (const portal of this.world.portals) {
       const d = dist2D(portal.x, portal.z, p.x, p.z);
@@ -938,18 +988,64 @@ export class Game {
     }
     // forge refill
     const interactables = this.world.interactables || [];
+    this._nearWaystone = false;
     for (const it of interactables) {
-      if (it.action !== 'forge') continue;
-      if (dist2D(it.x, it.z, p.x, p.z) < it.radius) {
-        const pl = this.player;
-        if (pl.potions.health < pl.maxPotions.health || pl.potions.mana < pl.maxPotions.mana) {
-          pl.potions = { ...pl.maxPotions };
-          pl.potionCd = { health: 0, mana: 0 };
-          this.audio.play('potion');
-          this.hud.announce('Flasks refilled at the Hearth Forge', '#ffb37a');
+      if (it.action === 'forge' || it.kind === 'hearth') {
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius) {
+          const pl = this.player;
+          if (pl.potions.health < pl.maxPotions.health || pl.potions.mana < pl.maxPotions.mana) {
+            pl.potions = { ...pl.maxPotions };
+            pl.potionCd = { health: 0, mana: 0 };
+            this.audio.play('potion');
+            this.hud.announce(it.action === 'forge' ? 'Flasks refilled at the Hearth Forge' : `Flasks refilled at the ${this.world.kingdom?.town.name || 'village'} hearth`, '#ffb37a');
+          }
+        }
+      } else if (it.kind === 'waystone') {
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius + 2) {
+          this._nearWaystone = true;
+          const kid = this.currentRegion;
+          if (kid && !this.waystones.has(kid)) {
+            this.waystones.add(kid);
+            this.audio.play('portal');
+            this.hud.announce(`Waystone attuned — press F to travel`, '#7ad9ff');
+            this._autosave();
+          }
+        }
+      } else if (it.kind === 'merchant') {
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._talking) {
+          it._talking = true;
+          setTimeout(() => { it._talking = false; }, 1200);
+          const pl = this.player;
+          if (pl.gold >= 40) {
+            pl.gold -= 40;
+            pl.potions = { ...pl.maxPotions };
+            this.audio.play('potion');
+            this.hud.announce('Merchant: flasks stocked — 40 gold', '#ffd24a');
+          } else {
+            this.hud.announce('Merchant: "40 gold for a full belt. Begone."', '#c9b89a');
+          }
+        }
+      } else if (it.kind === 'notice') {
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._read) {
+          it._read = true;
+          setTimeout(() => { it._read = false; }, 2000);
+          const k = KINGDOM_BY_ID[this.currentRegion];
+          if (k) this.hud.announce(`${k.name}: ${k.town.lore}`, '#cbbfe8');
         }
       }
     }
+  }
+
+  // F at a waystone: open the fast-travel roster of attuned kingdoms.
+  _openWaystoneTravel() {
+    const entries = KINGDOMS.filter((k) => this.waystones.has(k.id)).map((k) => ({
+      id: k.id, name: k.name, tier: k.tier, town: k.town.name, attuned: true,
+    }));
+    const current = this.currentRegion;
+    this.hud.showWaystoneMenu(entries, current, (id) => {
+      this.audio.play('portal');
+      this.enterArea({ type: 'kingdom', kingdom: id });
+    }, () => { /* closed */ });
   }
 
   // Terrain samplers for a kingdom: its own cell plus 8-way neighbors, kept

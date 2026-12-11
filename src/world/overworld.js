@@ -8,6 +8,7 @@ import { clamp, noise2D, fbm2D } from '../utils/math.js';
 import { KINGDOMS, KINGDOM_SIZE, KINGDOM_BY_ID } from '../data/worldmap.js';
 import { BIOMES } from '../data/biomes.js';
 import { buildVillage } from './village.js';
+import { buildPortal, animatePortal } from '../entities/models.js';
 import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
 import { stdMat } from './geometry.js';
 
@@ -335,6 +336,28 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     }
   }
 
+  // ---- legacy gateway portals (Hearthvale keeps the old town's doors) ----
+  const legacyPortals = [];
+  if (kingdom.legacy?.rift) {
+    const GATEWAYS = [
+      { key: 'forest', color: 0x57ffc2, label: 'Verdant Wilds' },
+      { key: 'swamp', color: 0x9fd44a, label: 'Miremoss Deeps' },
+      { key: 'mountain', color: 0x7ab8ff, label: 'Skarnslopes' },
+      { key: 'rift', color: 0xb07aff, label: 'Abyssal Rift' },
+    ];
+    GATEWAYS.forEach((gw, i) => {
+      const a = -Math.PI / 2 - 0.9 + i * 0.6;
+      const r = village.radius + 10;
+      const px = villageSpot.x + Math.cos(a) * r;
+      const pz = villageSpot.z + Math.sin(a) * r;
+      const mesh = buildPortal(gw.color, 1.6);
+      mesh.position.set(px, heightAt(px, pz), pz);
+      mesh.rotation.y = -a + Math.PI / 2;
+      g.add(mesh);
+      legacyPortals.push({ key: gw.key, label: gw.label, mesh, x: px, z: pz });
+    });
+  }
+
   // ---- roads to neighbors ----
   const roadMeshes = [];
   if (ctx.neighbors) {
@@ -405,10 +428,12 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     },
     // interactables for game.js proximity checks
     interactables: vi,
+    legacyPortals,
     update(dt, time) {
       village.update(dt, time);
       if (weather) weather.userData.update(dt, time);
       if (shrine?.userData?.update) shrine.userData.update(dt, time);
+      for (const lp of legacyPortals) animatePortal(lp.mesh, dt, time);
       for (let i = 0; i < hazardMeshes.length; i++) {
         hazardMeshes[i].material.emissiveIntensity = 0.3 + Math.sin(time * 1.6 + i) * 0.15;
       }

@@ -237,3 +237,27 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .hit-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(179,32,46,0.45) 100%); opacity: 0; transition: opacity 0.25s; }
 .hit-flash.show { opacity: 1; transition: opacity 0.05s; }
+/* ---------- waystone fast travel ---------- */
+.waystone-menu {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 10, 20, 0.72); backdrop-filter: blur(3px);
+}
+.ws-panel {
+  width: 420px; max-height: 80vh; overflow-y: auto;
+  background: linear-gradient(180deg, #141828 0%, #0e1220 100%);
+  border: 1px solid #3a4a7a; border-radius: 10px;
+  padding: 18px 20px; box-shadow: 0 0 40px rgba(90, 140, 255, 0.25);
+}
+.ws-title { font-size: 1.15rem; color: #9ad4ff; margin-bottom: 12px; text-align: center; text-shadow: 0 0 12px rgba(122, 217, 255, 0.6); }
+.ws-list { display: flex; flex-direction: column; gap: 6px; }
+.ws-btn {
+  display: flex; justify-content: space-between; align-items: baseline;
+  background: #1a2036; border: 1px solid #2a3454; border-radius: 6px;
+  color: #d8deec; padding: 8px 12px; cursor: pointer; font: inherit; text-align: left;
+}
+.ws-btn:hover:not(:disabled) { background: #24304e; border-color: #5a7ad0; }
+.ws-btn:disabled { opacity: 0.55; cursor: default; }
+.ws-name { color: #cfe0ff; }
+.ws-meta { font-size: 0.72rem; color: #7a8aa8; }
+.ws-hint { margin-top: 12px; font-size: 0.72rem; color: #6a7a98; text-align: center; }
