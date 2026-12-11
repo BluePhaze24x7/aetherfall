@@ -1,0 +1,365 @@
+// In-game HUD: orbs, skill bar, potion belt, boss bar, floating text,
+// announcements, world labels, XP bar, resource readouts.
+import * as THREE from 'three';
+import { skillRankOf } from '../systems/skills.js';
+import { RARITY, SLOT_LABELS } from '../data/items.js';
+
+const SLOT_ICONS = { weapon: '🗡️', helm: '③', chest: '🛡️', boots: '🥾', ring: '💍', amulet: '📿' };
+const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹' };
+
+export class HUD {
+  constructor(game) {
+    this.game = game;
+    this.root = document.getElementById('ui-root');
+    this.root.innerHTML = `
+      <div class="vignette"></div>
+      <div class="hit-flash" id="hit-flash"></div>
+
+      <div class="hud-top">
+        <div class="hud-area-name" id="area-name"></div>
+      </div>
+
+      <div class="minimap-info" id="info-corner"></div>
+
+      <div class="boss-bar" id="boss-bar">
+        <div class="boss-name" id="boss-name"></div>
+        <div class="boss-track"><div class="boss-fill" id="boss-fill"></div></div>
+      </div>
+
+      <div class="announce" id="announce"></div>
+
+      <div class="controls-hint">
+        <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
+        <b>I</b> inventory &nbsp; <b>C</b> character &nbsp; <b>Space</b> town portal<br>
+        <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Esc</b> pause
+      </div>
+
+      <div class="hud-bar">
+        <div class="orb-wrap">
+          <div class="orb orb-hp"><div class="fill" id="hp-fill"></div><div class="label" id="hp-label"></div></div>
+          <div class="flask-badge" style="display:none"></div>
+        </div>
+
+        <div class="skill-bar" id="skill-bar"></div>
+
+        <div class="potion-belt">
+          <div class="potion-btn" id="potion-health" title="Health Flask (Q)">🧪<span class="count" id="potion-health-count"></span><div class="pcd" style="display:none"></div></div>
+          <div class="potion-btn" id="potion-mana" title="Mana Flask (E)">🔮<span class="count" id="potion-mana-count"></span><div class="pcd" style="display:none"></div></div>
+        </div>
+
+        <div class="orb-wrap">
+          <div class="orb orb-mana"><div class="fill" id="mana-fill"></div><div class="label" id="mana-label"></div></div>
+        </div>
+      </div>
+
+      <div class="level-badge"><span id="level-text"></span> · <span class="hud-resources"><span class="gold" id="gold-text"></span></span></div>
+      <div class="xp-bar"><div class="xp-fill" id="xp-fill"></div></div>
+
+      <div class="panel clickable" id="inventory-panel">
+        <span class="close-hint">[I] close</span>
+        <h2>Inventory</h2>
+        <div class="equip-row" id="equip-row"></div>
+        <div class="inv-grid" id="inv-grid"></div>
+      </div>
+
+      <div id="tooltip"></div>
+    `;
+
+    this.$ = (id) => document.getElementById(id);
+    this.buildSkillBar();
+    this.bindButtons();
+
+    this.worldLabels = [];  // {el, x, z}
+    this.floats = [];       // floating combat texts
+    this.announceTimer = null;
+
+    this._v3 = new THREE.Vector3();
+  }
+
+  bindButtons() {
+    this.$('potion-health').addEventListener('click', () => this.game.player?.usePotion('health'));
+    this.$('potion-mana').addEventListener('click', () => this.game.player?.usePotion('mana'));
+    document.querySelectorAll('.skill-slot').forEach((el) => {
+      el.addEventListener('click', () => this.game.castFromHud(el.dataset.skill));
+    });
+    this.$('equip-row').addEventListener('click', (e) => {
+      const slot = e.target.closest('.equip-slot')?.dataset.slot;
+      if (slot && this.game.player) {
+        this.game.player.unequip(slot);
+        this.refreshPanels();
+      }
+    });
+  }
+
+  buildSkillBar() {
+    const p = this.game.player;
+    if (!p) return;
+    const bar = this.$('skill-bar');
+    bar.innerHTML = '';
+    p.def.skills.forEach((sk, i) => {
+      const el = document.createElement('div');
+      el.className = 'skill-slot';
+      el.dataset.skill = sk.id;
+      el.title = `${sk.name} — ${sk.desc}`;
+      el.innerHTML = `
+        <span class="key">${i + 1}</span>
+        <span>${sk.icon}</span>
+        <div class="cd-overlay" style="height:0%"></div>
+        <div class="cd-text"></div>
+        <span class="rank"></span>
+      `;
+      bar.appendChild(el);
+    });
+  }
+
+  showGameHUD() {
+    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint, .minimap-info').forEach(el => el.style.display = '');
+    this.buildSkillBar();
+    this.setAreaName(this.game.world?.name || '');
+  }
+
+  hideGameHUD() {
+    this.root.querySelectorAll('.hud-bar, .hud-top, .level-badge, .xp-bar, .controls-hint').forEach(el => el.style.display = 'none');
+    this.clearWorldLabels();
+    this.clearPanels();
+  }
+
+  setAreaName(name) { this.$('area-name').textContent = name; }
+
+  clearPanels() {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('open'));
+  }
+
+  // ---------- per-frame ----------
+  update() {
+    const g = this.game, p = g.player;
+    if (!p) return;
+
+    // orbs
+    this.$('hp-fill').style.height = `${Math.max(0, (p.hp / p.stats.hp) * 100)}%`;
+    this.$('mana-fill').style.height = `${Math.max(0, (p.mana / p.stats.mana) * 100)}%`;
+    this.$('hp-label').textContent = `${Math.ceil(p.hp)}`;
+    this.$('mana-label').textContent = `${Math.ceil(p.mana)}`;
+
+    // skills
+    const slots = this.$('skill-bar').children;
+    p.def.skills.forEach((sk, i) => {
+      const el = slots[i]; if (!el) return;
+      const locked = p.level < sk.unlock;
+      el.classList.toggle('locked', locked);
+      el.classList.toggle('nomana', !locked && p.mana < sk.mana);
+      const cd = p.skillCooldowns[sk.id] || 0;
+      const ov = el.querySelector('.cd-overlay');
+      const txt = el.querySelector('.cd-text');
+      if (cd > 0) {
+        ov.style.height = `${(cd / sk.cooldown) * 100}%`;
+        txt.textContent = cd.toFixed(1);
+      } else { ov.style.height = '0%'; txt.textContent = locked ? `Lv${sk.unlock}` : ''; }
+      el.querySelector('.rank').textContent = locked ? '' : `R${skillRankOf(p, sk.id)}`;
+    });
+
+    // potions
+    for (const kind of ['health', 'mana']) {
+      const btn = this.$(`potion-${kind}`);
+      btn.querySelector('.count').textContent = p.potions[kind];
+      const cd = p.potionCd[kind];
+      const pcd = btn.querySelector('.pcd');
+      if (cd > 0) { pcd.style.display = 'flex'; pcd.textContent = Math.ceil(cd); btn.classList.add('oncd'); }
+      else { pcd.style.display = 'none'; btn.classList.remove('oncd'); }
+    }
+
+    // xp / level / gold
+    this.$('xp-fill').style.width = `${Math.min(100, (p.xp / p.xpToNext()) * 100)}%`;
+    this.$('level-text').textContent = `Level ${p.level} ${CLASS_ICONS[p.classId] || ''}`;
+    this.$('gold-text').textContent = `${p.gold} gold`;
+
+    // boss bar
+    const boss = g.bossEnemy?.alive ? g.bossEnemy : null;
+    this.$('boss-bar').classList.toggle('visible', !!boss);
+    if (boss) {
+      this.$('boss-name').textContent = boss.def.name;
+      this.$('boss-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+    }
+
+    // floating texts
+    this._updateFloats();
+    // world labels
+    this._updateWorldLabels();
+  }
+
+  // ---------- floating combat text ----------
+  showFloatingText(text, x, z, color = null, rarity = null) {
+    if (rarity) color = RARITY[rarity]?.color;
+    const el = document.createElement('div');
+    el.className = 'float-text' + (text.includes('!') || color === '#ff4444' ? ' crit' : '');
+    el.textContent = text;
+    el.style.color = color || '#fff';
+    this.root.appendChild(el);
+    this.floats.push({ el, x, y: 1.6, z, t: 0, life: 1.1, vy: 1.6 });
+    if (this.floats.length > 40) {
+      const f = this.floats.shift(); f.el.remove();
+    }
+  }
+
+  damageText(x, z, amount, crit = false, element = 'physical') {
+    const colors = { fire: '#ff8a4a', frost: '#7ad9ff', lightning: '#cfb6ff', shadow: '#c77aff', nature: '#7dff8a', holy: '#ffe9a0', physical: '#ffe0a8' };
+    this.showFloatingText(crit ? `${Math.round(amount)}!` : `${Math.round(amount)}`, x, z, crit ? '#ffcc33' : colors[element]);
+  }
+
+  _updateFloats() {
+    const cam = this.game.engine.camera;
+    const w = window.innerWidth, h = window.innerHeight;
+    for (let i = this.floats.length - 1; i >= 0; i--) {
+      const f = this.floats[i];
+      f.t += 1 / 60;
+      f.y += f.vy / 60;
+      if (f.t >= f.life) { f.el.remove(); this.floats.splice(i, 1); continue; }
+      this._v3.set(f.x, f.y, f.z).project(cam);
+      f.el.style.left = `${(this._v3.x * 0.5 + 0.5) * w}px`;
+      f.el.style.top = `${(-this._v3.y * 0.5 + 0.5) * h}px`;
+      f.el.style.opacity = `${1 - Math.pow(f.t / f.life, 2)}`;
+    }
+  }
+
+  // ---------- announcements ----------
+  announce(text, color = '#eed9a4') {
+    const el = this.$('announce');
+    el.textContent = text;
+    el.style.color = color;
+    el.classList.add('show');
+    clearTimeout(this.announceTimer);
+    this.announceTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // ---------- world-space labels (portals, chests) ----------
+  setWorldLabels(labels) {
+    this.clearWorldLabels();
+    for (const l of labels) {
+      const el = document.createElement('div');
+      el.className = 'float-text';
+      el.textContent = l.text;
+      el.style.color = l.color || '#cbbfe8';
+      el.style.fontSize = '0.8rem';
+      el.style.textShadow = '0 0 8px rgba(122,92,255,0.8), 0 1px 3px #000';
+      this.root.appendChild(el);
+      this.worldLabels.push({ el, x: l.x, z: l.z, y: l.y ?? 3.2 });
+    }
+  }
+
+  clearWorldLabels() {
+    for (const l of this.worldLabels) l.el.remove();
+    this.worldLabels.length = 0;
+  }
+
+  _updateWorldLabels() {
+    const cam = this.game.engine.camera;
+    const w = window.innerWidth, h = window.innerHeight;
+    const pl = this.game.player?.mesh.position;
+    for (const l of this.worldLabels) {
+      const dist = pl ? Math.hypot(pl.x - l.x, pl.z - l.z) : 999;
+      if (dist > 18) { l.el.style.display = 'none'; continue; }
+      l.el.style.display = '';
+      this._v3.set(l.x, l.y, l.z).project(cam);
+      if (this._v3.z > 1) { l.el.style.display = 'none'; continue; }
+      l.el.style.left = `${(this._v3.x * 0.5 + 0.5) * w}px`;
+      l.el.style.top = `${(-this._v3.y * 0.5 + 0.5) * h}px`;
+      l.el.style.opacity = `${Math.min(1, (18 - dist) / 6)}`;
+    }
+  }
+
+  // ---------- feedback hooks ----------
+  showPlayerHit() {
+    const el = this.$('hit-flash');
+    el.classList.add('show');
+    clearTimeout(this._hitTimer);
+    this._hitTimer = setTimeout(() => el.classList.remove('show'), 90);
+  }
+
+  flashShield() {}
+
+  // ---------- panels ----------
+  openInventory() {
+    this.refreshPanels();
+    this.$('inventory-panel').classList.add('open');
+  }
+  closeInventory() { this.$('inventory-panel').classList.remove('open'); }
+  toggleInventory() {
+    const p = this.$('inventory-panel');
+    p.classList.contains('open') ? this.closeInventory() : this.openInventory();
+    this.game.audio.play('uiClick');
+  }
+
+  refreshPanels() {
+    const p = this.game.player;
+    if (!p) return;
+    // equipment row
+    const row = this.$('equip-row');
+    row.innerHTML = '';
+    for (const slot of ['weapon', 'helm', 'chest', 'boots', 'ring', 'amulet']) {
+      const it = p.equipment[slot];
+      const el = document.createElement('div');
+      el.className = 'equip-slot';
+      el.dataset.slot = slot;
+      el.innerHTML = `
+        <span class="icon" ${it ? `style="color:${RARITY[it.rarity]?.color || '#ccc'}"` : ''}>${SLOT_ICONS[slot]}</span>
+        <span class="slot-label">${SLOT_LABELS[slot]}</span>
+      `;
+      if (it) el.addEventListener('mouseenter', (e) => this.showItemTooltip(it, e));
+      el.addEventListener('mouseleave', () => this.hideTooltip());
+      el.addEventListener('mousemove', (e) => this.moveTooltip(e));
+      row.appendChild(el);
+    }
+    // inventory grid
+    const grid = this.$('inv-grid');
+    grid.innerHTML = '';
+    for (let i = 0; i < p.INV_SIZE; i++) {
+      const el = document.createElement('div');
+      el.className = 'inv-cell';
+      const it = p.inventory[i];
+      if (it) {
+        el.innerHTML = `<span style="color:${RARITY[it.rarity]?.color || '#ccc'}">${it.slot === 'weapon' ? '🗡️' : it.slot === 'ring' ? '💍' : it.slot === 'amulet' ? '📿' : it.slot === 'boots' ? '🥾' : it.slot === 'helm' ? '🪖' : '🛡️'}</span>`;
+        el.addEventListener('mouseenter', (e) => this.showItemTooltip(it, e));
+        el.addEventListener('click', () => { p.equip(it.uid); this.refreshPanels(); this.game.audio.play('uiClick'); });
+      }
+      el.addEventListener('mouseleave', () => this.hideTooltip());
+      el.addEventListener('mousemove', (e) => this.moveTooltip(e));
+      grid.appendChild(el);
+    }
+  }
+
+  showItemTooltip(item, e) {
+    const tt = this.$('tooltip');
+    const rarity = RARITY[item.rarity];
+    let html = `<div class="t-name" style="color:${rarity.color}">${item.name}</div>`;
+    html += `<div class="t-type">${rarity.name} ${SLOT_LABELS[item.slot]}${item.legend ? ' ·Legendary Power' : ''}</div>`;
+    if (item.damage) html += `<div class="t-line">${item.damage} weapon damage</div>`;
+    if (item.aspd) html += `<div class="t-line">${item.aspd.toFixed(2)} attacks per second</div>`;
+    if (item.armor) html += `<div class="t-line">${item.armor} armor</div>`;
+    const AFFIX_LABEL = {
+      damagePct: 'damage', hp: 'maximum Life', mana: 'maximum Mana', armor: 'armor', crit: '% critical chance',
+      critDmg: '% critical damage', movePct: '% movement speed', aspdPct: '% attack speed',
+      manaRegen: ' mana regenerated per second', hpRegen: ' life regenerated per second', lifeOnHit: ' life on hit',
+      fireDmg: ' fire damage', coldDmg: ' frost damage', lightDmg: ' storm damage', shadowDmg: ' shadow damage',
+      thorns: ' thorns damage', xpPct: '% experience gained', goldPct: '% gold found', potionPct: '% flask strength',
+    };
+    for (const [k, v] of Object.entries(item.stats || {})) {
+      html += `<div class="t-line">+${v} ${AFFIX_LABEL[k] || k}</div>`;
+    }
+    if (item.lore) html += `<div class="t-lore">${item.lore}</div>`;
+    if (item.flavor) html += `<div class="t-lore" style="color:#8a7f99">${item.flavor}</div>`;
+    html += `<div class="t-ilvl">Item Level ${item.ilvl} — click to equip</div>`;
+    tt.innerHTML = html;
+    tt.style.display = 'block';
+    this.moveTooltip(e);
+  }
+
+  moveTooltip(e) {
+    const tt = this.$('tooltip');
+    const x = Math.min(e.clientX + 16, window.innerWidth - 280);
+    const y = Math.min(e.clientY + 8, window.innerHeight - 220);
+    tt.style.left = `${x}px`;
+    tt.style.top = `${y}px`;
+  }
+
+  hideTooltip() { this.$('tooltip').style.display = 'none'; }
+}
