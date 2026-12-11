@@ -5,61 +5,101 @@
 import * as THREE from 'three';
 import { RNG } from '../utils/rng.js';
 import { clamp, noise2D, fbm2D } from '../utils/math.js';
-import { KINGDOM_SIZE } from '../data/worldmap.js';
+import { KINGDOMS, KINGDOM_SIZE, KINGDOM_BY_ID } from '../data/worldmap.js';
 import { BIOMES } from '../data/biomes.js';
 import { buildVillage } from './village.js';
 import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
 import { stdMat } from './geometry.js';
 
 const HALF = KINGDOM_SIZE / 2;
-const MARGIN = 10;                       // terrain margin past the border line
-const SEG = KINGDOM_SIZE / 3;            // ~153 segments — 3u triangles
+const SKIRT = 12;                        // mesh overlap past the border line
 
 // fbm2D centers around -0.5; normalize to [0,1].
 const n01 = (v) => v + 0.5;
 
 // ---------------------------------------------------------------- terrain
+// All noise is GLOBAL: kingdom samplers agree exactly on shared coordinate
+// space, so terrain, colors and prop heights match across kingdom borders.
 
-export function makeGlobalTerrainFn(biomeA, biomeB, centerX, centerZ, seedSalt) {
-  const ax = centerX, az = centerZ;
+export function makeGlobalTerrainFn(biomeA, biomeB, seedSalt) {
   const A = biomeA, B = biomeB;
 
-  // biome weight field: >0.5 → biome A, else biome B, blended over ~60 units
+  // biome weight field: >0.5 → biome A, else biome B, blended over ~30 units
   const weightAt = (x, z) => {
-    const w = n01(noise2D((x + ax) * 0.004 + 0.37 * seedSalt, (z + az) * 0.004, 5));
+    const w = n01(noise2D(x * 0.004, z * 0.004, 5));
     return clamp((w - 0.5) * 6 + 0.5, 0, 1);
   };
 
+  const heightA = (x, z) => terrainNoise(A, x, z, seedSalt);
+  const heightB = (x, z) => terrainNoise(B, x, z, seedSalt);
+
   const heightAt = (x, z) => {
     const lw = weightAt(x, z);
-    const nA = terrainNoise(A, ax, az, x, z, seedSalt);
-    const nB = terrainNoise(B, ax, az, x, z, seedSalt);
-    let h = nA * lw + nB * (1 - lw);
-    // kingdom interior softening near borders keeps neighbor continuity smooth
-    const ex = smoothEdge(x - centerX), ez = smoothEdge(z - centerZ);
-    return h * (0.85 + 0.15 * ex * ez);
+    return heightA(x, z) * lw + heightB(x, z) * (1 - lw);
   };
 
-  return { heightAt, weightAt };
+  return { heightAt, weightAt, heightA, heightB };
 }
 
-function terrainNoise(biome, ax, az, x, z, salt) {
+function terrainNoise(biome, x, z, salt) {
   const { noise: n } = biome;
-  const gx = (x + ax) * n.scale, gz = (z + az) * n.scale;
+  const gx = x * n.scale, gz = z * n.scale;
   let h;
   if (n.ridged) {
-    h = Math.abs(fbm2D(gx + 3.3 * salt, gz, n.octaves, 77)) * 2.4;
+    h = Math.abs(fbm2D(gx, gz, n.octaves, 77)) * 2.4;
   } else if (n.dune) {
-    h = 1 - Math.abs(fbm2D(gx, gz + 1.7 * salt, n.octaves, 31));
+    h = 1 - Math.abs(fbm2D(gx, gz, n.octaves, 31));
   } else {
-    h = n01(fbm2D(gx, gz + 0.9 * salt, n.octaves, 31));
+    h = n01(fbm2D(gx, gz, n.octaves, 31));
   }
   return h * n.amp - n.amp * 0.45;
 }
 
-function smoothEdge(d) {
-  const t = clamp((HALF - Math.abs(d)) / 40, 0, 1);
-  return t * t * (3 - 2 * t);
+// Continental dispatcher: blends heights of the containing kingdom's cell with
+// adjacent cells within a 26u border fade, so surfaces meet exactly lineally.
+export function makeContinentalHeight(samplerFor) {
+  // samplerFor(kingdomId) -> { heightAt, weightAt } (may create on demand)
+  const FADE = 30;
+  return (x, z) => {
+    const id = gameCellIdAt(x, z);
+    if (!id) return 0;
+    const k = KINGDOM_BY_ID[id];
+    const cx = k._cx, cz = k._cz;
+    const base = samplerFor(id).heightAt(x, z);
+    const dxr = HALF - Math.abs(x - cx);  // distance to vertical border
+    const dzr = HALF - Math.abs(z - cz);  // distance to horizontal border
+    if (dxr >= FADE && dzr >= FADE) return base;
+    let blended = base;
+    const dirs = [];
+    if (dxr < FADE) dirs.push([Math.sign(x - cx), 0]);
+    if (dzr < FADE) dirs.push([0, Math.sign(z - cz)]);
+    for (const [dcx, dcz] of dirs) {
+      const nid = gameIdAtGrid(k.row + dcz, k.col + dcx);
+      if (!nid) continue;
+      const other = samplerFor(nid).heightAt(x, z);
+      const dist = dcx !== 0 ? dxr : dzr;
+      const t = clamp((FADE - dist) / FADE, 0, 1);
+      const sm = t * t * (3 - 2 * t) * 0.5; // max 50% influence at the seam
+      blended = blended * (1 - sm) + other * sm;
+    }
+    return blended;
+  };
+}
+
+// --- grid lookup (authored continent layout) ---
+const OW_MAX_COL = Math.max(...KINGDOMS.map((k) => k.col));
+const OW_MAX_ROW = Math.max(...KINGDOMS.map((k) => k.row));
+const OW_GRID = {};
+for (const k of KINGDOMS) OW_GRID[k.row + ',' + k.col] = k.id;
+
+export function gameCellIdAt(x, z) {
+  // kingdomCenter: coord = (col - (COLS - 1) / 2) * SIZE  →  col = coord/SIZE + (COLS - 1) / 2
+  const col = Math.round(x / KINGDOM_SIZE + OW_MAX_COL / 2);
+  const row = Math.round(z / KINGDOM_SIZE + OW_MAX_ROW / 2);
+  return gameIdAtGrid(row, col);
+}
+function gameIdAtGrid(row, col) {
+  return OW_GRID[row + ',' + col] || null;
 }
 
 // ---------------------------------------------------------------- weather
@@ -162,11 +202,9 @@ export function findVillageSpot(heightAt, centerX, centerZ, rng, neighborSpots) 
 export function buildKingdom(kingdom, heightFns, ctx = {}) {
   // heightFns: { id: { heightAt, weightAt } } for this kingdom and neighbors
   const me = heightFns[kingdom.id];
-  const heightAt = (x, z) => {
-    // pick the nearest kingdom sampler when outside this kingdom's cell
-    const local = me.heightAt(x, z);
-    return local;
-  };
+  // continental height: blends with neighboring cells near the borders so
+  // surfaces meet exactly and walking across the seam is smooth
+  const heightAt = makeContinentalHeight((id) => heightFns[id] || me);
 
   const rng = new RNG(`kingdom:${kingdom.id}`);
   const g = new THREE.Group();
@@ -176,9 +214,9 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
   const centerX = kingdom._cx, centerZ = kingdom._cz;
   g.position.set(0, 0, 0);
 
-  // ---- terrain mesh (world-space verts) ----
-  const size = KINGDOM_SIZE + MARGIN * 2;
-  const geo = new THREE.PlaneGeometry(size, size, SEG, SEG);
+  // ---- terrain mesh (world-space verts, skirted past border to overlap) ----
+  const size = KINGDOM_SIZE + SKIRT * 2;
+  const geo = new THREE.PlaneGeometry(size, size, Math.round(size / 3), Math.round(size / 3));
   geo.rotateX(-Math.PI / 2);
   const cA = A.ground.map((c) => new THREE.Color(c));
   const cB = B.ground.map((c) => new THREE.Color(c));
@@ -196,8 +234,10 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + centerX, z = pos.getZ(i) + centerZ;
-    const y = heightAt(x, z);
-    pos.setY(i, y);
+    let y = heightAt(x, z);
+    // skirt sinks slightly so border overlap never z-fights with the neighbor
+    const skirtAmt = Math.max(0, Math.max(Math.abs(x - centerX), Math.abs(z - centerZ)) - HALF);
+    pos.setY(i, y - Math.min(skirtAmt * 0.06, 0.8));
     const w = me.weightAt(x, z);
     const t = clamp(y / 10 + 0.5, 0, 1);
     tmp.copy(cA[0]).lerp(cA[1], clamp(t * 2 - 1, 0, 1)).lerp(cA[2], clamp((t - 0.6) * 2.5, 0, 1));

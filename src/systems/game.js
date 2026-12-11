@@ -8,7 +8,7 @@ import { FXSystem } from '../world/fx.js';
 import { buildTown } from '../world/town.js';
 import { generateDungeon, MAX_DEPTH } from '../world/dungeon.js';
 import { buildRegion, buildCaveInterior, REGIONS } from '../world/regions.js';
-import { buildKingdom, makeGlobalTerrainFn } from '../world/overworld.js';
+import { buildKingdom, makeGlobalTerrainFn, gameCellIdAt } from '../world/overworld.js';
 import { BIOMES } from '../data/biomes.js';
 import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors } from '../data/worldmap.js';
 import { MOBS } from '../entities/enemies.js';
@@ -212,6 +212,8 @@ export class Game {
       this.currentRegion = king.id;
       const idOrder = KINGDOMS.findIndex((k) => k.id === king.id);
       this.stats.deepestRegion = Math.max(this.stats.deepestRegion || 0, Math.min(3, Math.ceil(idOrder / 8)));
+      this._preserved = desc.preserve || null; // streaming: keep global position
+      if (desc.preserve) this.preservedAnnounce = `Entered ${king.name} — ${king.town.lore}`;
       const heightFns = this._kingdomHeightFns(king);
       const worldOpts = { biomes: BIOMES, neighbors: kingdomNeighbors(king).map((id) => KINGDOM_BY_ID[id]) };
       this.world = buildKingdom(king, heightFns, worldOpts);
@@ -323,14 +325,21 @@ export class Game {
 
     this.engine.scene.add(this.world.group);
     this.engine.heightAt = this.world.heightAt || null;
-    this.engine.focusBounds = {
-      minX: this.world.bounds.minX + 4, maxX: this.world.bounds.maxX - 4,
-      minZ: this.world.bounds.minZ + 4, maxZ: this.world.bounds.maxZ - 4,
-    };
+    if (desc.type === 'kingdom') {
+      // open continent: camera roams freely past kingdom borders
+      this.engine.focusBounds = null;
+    } else {
+      this.engine.focusBounds = {
+        minX: this.world.bounds.minX + 4, maxX: this.world.bounds.maxX - 4,
+        minZ: this.world.bounds.minZ + 4, maxZ: this.world.bounds.maxZ - 4,
+      };
+    }
     // spawn may sit on the exit portal — disarm it until the player walks away
     for (const p of this.world.portals || []) if (desc.type !== 'town') p._armed = false;
 
-    const sp = this.world.spawnPoint;
+    // streaming across a kingdom border keeps the player's global position
+    const sp = this._preserved ? { x: this._preserved.x, z: this._preserved.z } : this.world.spawnPoint;
+    if (this.preservedAnnounce) { this.hud.announce(this.preservedAnnounce, '#9affd9'); this.preservedAnnounce = null; }
     if (this.player) {
       const gy = this.world.heightAt ? this.world.heightAt(sp.x, sp.z) : 0;
       this.player.mesh.position.set(sp.x, gy, sp.z);
@@ -809,6 +818,19 @@ export class Game {
       }
     }
 
+    // kingdom border streaming: crossing a border rebuilds the world around
+    // the player, preserving their global position and all carried progress
+    if (this.state === 'overworld' && this.currentArea?.type === 'kingdom') {
+      const pp = this.player.mesh.position;
+      const cell = gameCellIdAt(pp.x, pp.z);
+      if (cell && cell !== this.currentRegion && cell !== this._streamDebounce) {
+        this._streamDebounce = cell;
+        this.enterArea({ type: 'kingdom', kingdom: cell, preserve: { x: pp.x, z: pp.z } });
+      } else if (!cell || cell === this.currentRegion) {
+        this._streamDebounce = null;
+      }
+    }
+
     // camera focus follows player
     this.engine.setFocusAt(this.player.mesh.position.x, this.player.mesh.position.z);
 
@@ -936,7 +958,8 @@ export class Game {
     const want = [king, ...kingdomNeighbors(king).map((id) => KINGDOM_BY_ID[id])];
     for (const k of want) {
       if (!this._kingdomCacheMap.has(k.id)) {
-        this._kingdomCacheMap.set(k.id, makeGlobalTerrainFn(BIOMES[k.biomes[0]], BIOMES[k.biomes[1]], k._cx, k._cz, king.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 97));
+        const salt = king.id.split('').reduce((a, c) => a + c.charCodeAt(0), 0) % 97;
+        this._kingdomCacheMap.set(k.id, makeGlobalTerrainFn(BIOMES[k.biomes[0]], BIOMES[k.biomes[1]], salt));
       }
     }
     return Object.fromEntries(want.map((k) => [k.id, this._kingdomCacheMap.get(k.id)]));
