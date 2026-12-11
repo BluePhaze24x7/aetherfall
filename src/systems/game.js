@@ -20,6 +20,7 @@ import { Enemy } from '../entities/enemies.js';
 import { ProjectileSystem } from '../entities/projectiles.js';
 import { MinionSystem } from '../entities/minions.js';
 import { LootSystem } from '../systems/loot.js';
+import { GamepadInput } from './gamepad.js';
 import { castSkill } from '../systems/skills.js';
 import { buildChest, openChest, updateChests } from '../entities/chests.js';
 import { HUD } from '../ui/hud.js';
@@ -81,6 +82,7 @@ export class Game {
 
     this.setupLights();
 
+    this.gamepad = new GamepadInput();
     this.hud = new HUD(this);
     this.screens = new Screens(this);
     initMinimap(this.hud);
@@ -782,6 +784,10 @@ export class Game {
     dt = Math.min(dt, 0.05);
     const input = this.input;
 
+    // gamepad: poll axes + queue edge events onto the consumed() channel
+    this.gamepad.poll();
+    input.injectGamepad(this.gamepad);
+
     // global keys
     if (input.consumed('KeyM')) {
       const muted = this.audio.toggleMute();
@@ -794,7 +800,7 @@ export class Game {
         input.endFrame(); return;
       }
     }
-    if (input.consumed('Escape')) {
+    if (input.consumed('Escape') || input.consumed('Pad:B')) {
       if (bigMapOpen(this.hud)) { hideBigMap(this.hud); input.endFrame(); return; }
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
       if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
@@ -816,8 +822,35 @@ export class Game {
 
     this.stats.playtime += dt;
 
-    // cursor world position + facing direction
-    const ground = this.engine.screenToGround(input.mouseNDC);
+    const gp = this.gamepad;
+
+    // ---- direct movement: WASD keys / left stick / dpad ----
+    // convert screen-relative wish direction into world space using camera yaw
+    let upAmt = 0, horizAmt = 0;
+    if (input.isDown('KeyW')) upAmt += 1;
+    if (input.isDown('KeyS')) upAmt -= 1;
+    if (input.isDown('KeyD')) horizAmt += 1;
+    if (input.isDown('KeyA')) horizAmt -= 1;
+    if (gp.moveActive) { upAmt += -gp.axis.mz; horizAmt += gp.axis.mx; }
+    if (upAmt !== 0 || horizAmt !== 0) {
+      const yaw = this.engine.camYaw;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);   // screen-up on the ground plane
+      const rx2 = -fz, rz2 = fx;                         // screen-right
+      this.player.directIntent = { x: fx * upAmt + rx2 * horizAmt, z: fz * upAmt + rz2 * horizAmt };
+    } else {
+      this.player.directIntent = null;
+    }
+
+    // ---- aiming: right stick steers a virtual cursor; mouse otherwise ----
+    let ground = null;
+    if (gp.aiming) {
+      this._padNDC = this._padNDC || { x: input.mouseNDC.x, y: input.mouseNDC.y };
+      this._padNDC.x = clamp(this._padNDC.x + gp.axis.ax * dt * 1.5, -1, 1);
+      this._padNDC.y = clamp(this._padNDC.y - gp.axis.az * dt * 1.5, -1, 1);
+      ground = this.engine.screenToGround(this._padNDC);
+    } else {
+      ground = this.engine.screenToGround(input.mouseNDC);
+    }
     if (ground) {
       this.cursorWorld.copy(ground);
       const d = Math.hypot(ground.x - this.player.mesh.position.x, ground.z - this.player.mesh.position.z) || 1;
@@ -826,12 +859,33 @@ export class Game {
 
     const held = this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld';
 
-    // movement: hold LMB
-    if (input.mouseDown && input.mouseButton === 0 && held && !this.player.dead) {
-      // click on enemy?
+    // movement/attack: hold LMB, or right/left trigger on the controller
+    const attackIntent = (input.mouseDown && input.mouseButton === 0) || gp.attackHeld;
+    if (attackIntent && held && !this.player.dead && ground) {
+      // clicking/striking an enemy?
       const target = this._enemyUnderCursor(ground);
       if (target) { this.player.attackTarget = target; this.player.moveTarget = target; }
       else { this.player.attackTarget = null; this.player.moveTarget = { x: ground.x, z: ground.z }; }
+    }
+
+    // ---- controller button actions ----
+    if (held) {
+      if (input.consumed('Pad:A')) {
+        if (this._nearWaystone) this._openWaystoneTravel();
+        else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
+      }
+      if (input.consumed('Pad:X')) { const sk = this.player.def.skills[0]; if (sk) this._castAtCursor(sk.id); }
+      if (input.consumed('Pad:Y')) { const sk = this.player.def.skills[1]; if (sk) this._castAtCursor(sk.id); }
+      if (input.consumed('Pad:RB')) { const sk = this.player.def.skills[2]; if (sk) this._castAtCursor(sk.id); }
+      if (input.consumed('Pad:LB')) { const sk = this.player.def.skills[3]; if (sk) this._castAtCursor(sk.id); }
+      if (input.consumed('Pad:L3')) this.player.usePotion('health');
+      if (input.consumed('Pad:R3')) this.player.usePotion('mana');
+      if (input.consumed('Pad:View')) toggleBigMap(this.hud);
+      if (input.consumed('Pad:Start')) this.togglePause();
+      if (this.gamepad.connected && !this._padAnnounced) {
+        this._padAnnounced = true;
+        this.hud.announce('Controller connected — A interact · X/Y/RB/LB skills · RT attack', '#7ad9ff');
+      }
     }
 
     // skills

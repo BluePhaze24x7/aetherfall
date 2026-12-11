@@ -37,4 +37,10 @@ export class Input {
   isDown(code) { return this.keys.has(code); }
   consumed(code) { const had = this.keyPressed.has(code); this.keyPressed.delete(code); return had; }
   endFrame() { this.keyPressed.clear(); this.wheelDelta = 0; }
+
+  // Gamepad edge events ride the same consumed() channel: 'Pad:A', 'Pad:Start', …
+  injectGamepad(gp) {
+    if (!gp) return;
+    for (const name of gp._pressed) this.keyPressed.add('Pad:' + name);
+  }
 }

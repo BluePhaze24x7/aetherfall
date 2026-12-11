@@ -39,6 +39,7 @@ export class Player {
     this.attackCd = 0;
 
     this.moveTarget = null;    // {x,z} or enemy ref
+    this.directIntent = null;  // {x,z} world-space wish direction from direct input
     this.attackTarget = null;  // enemy ref
     this.facing = 0;
     this.walkPhase = 0;
@@ -232,7 +233,16 @@ export class Player {
 
     // movement intent
     let desiredX = 0, desiredZ = 0, moving = false;
-    if (this.moveTarget) {
+    // direct input intent (WASD, left stick / dpad) overrides click targets
+    const intent = this.directIntent;
+    if (intent && (intent.x !== 0 || intent.z !== 0)) {
+      this.moveTarget = null; this.attackTarget = null;
+      const len = Math.hypot(intent.x, intent.z) || 1;
+      desiredX = intent.x / len * Math.min(1, len);
+      desiredZ = intent.z / len * Math.min(1, len);
+      moving = len > 0.15;
+      if (moving) this.facing = Math.atan2(desiredX, desiredZ);
+    } else if (this.moveTarget) {
       const t = this.moveTarget;
       const tx = t.alive !== undefined ? t.mesh.position.x : t.x;
       const tz = t.alive !== undefined ? t.mesh.position.z : t.z;

@@ -113,9 +113,15 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
 
 ## Controls
 
+The game plays with **mouse & keyboard** or an **Xbox-style controller** —
+both are supported at the same time, hot-pluggable.
+
+### Keyboard & mouse
+
 | Input | Action |
 |---|---|
 | Left mouse (click / hold) | Move. Click an enemy to attack it. |
+| W A S D | Direct 8-way movement (screen-relative) |
 | 1 2 3 4 | Cast class skills at the cursor |
 | Q / E | Health / mana flask |
 | I | Inventory & equipment |
@@ -127,6 +133,21 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
 | Mouse wheel | Zoom |
 | M | Mute |
 | Esc | Close menus / pause |
+
+### Controller (standard / Xbox mapping)
+
+| Input | Action |
+|---|---|
+| Left stick / D-pad | Move |
+| Right stick | Aim (steers the cursor for skills & attacks) |
+| A | Confirm / interact (waystone travel) |
+| B | Back — closes any menu or overlay |
+| X / Y | Skills 1 / 2 |
+| RB / LB | Skills 3 / 4 |
+| RT (or LT) | Move / attack (hold to stream) |
+| L3 / R3 | Health / mana flask |
+| View | Expanded map |
+| Start | Pause |
 
 ## Architecture notes
 
