@@ -116,10 +116,12 @@ export class Game {
     const sun = new THREE.DirectionalLight(0xbfc9e8, 0.9);
     sun.position.set(-30, 50, 20);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
     sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
     sun.shadow.camera.far = 140;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.02;
     this.engine.scene.add(sun);
     this.sun = sun;
     const amb = new THREE.AmbientLight(0x404060, 0.35);

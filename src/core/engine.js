@@ -15,6 +15,11 @@ export class Engine {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
 
+    // Warm counter-rim light opposite the sun for shape definition.
+    this.rim = new THREE.DirectionalLight(0xff9a5c, 0.22);
+    this.rim.position.set(35, 18, -28);
+    this.scene.add(this.rim);
+
     this.camHeight = 26;
     this.camHeightMin = 16;
     this.camHeightMax = 44;
@@ -49,8 +54,9 @@ export class Engine {
   }
 
   setFog(color, near = 30, far = 90) {
-    this.scene.background = new THREE.Color(color);
-    this.scene.fog = new THREE.Fog(color, near, far);
+    const c = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.12);
+    this.scene.background = c;
+    this.scene.fog = new THREE.FogExp2(color, 2.2 / Math.max(far, 1));
   }
 
   addUpdater(fn) { this.updaters.push(fn); return fn; }

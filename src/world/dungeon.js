@@ -219,7 +219,7 @@ export function generateDungeon(game, depth, seedStr, themeOverride = null) {
     }
     // one light per 2 clusters to keep light count sane
     if (i % 2 === 0) {
-      const l = new THREE.PointLight(theme.crystal, 8, 10, 2);
+      const l = new THREE.PointLight(theme.crystal, 8, 10, 1.8);
       l.position.set(w.x, 2, w.z);
       crystals.add(l);
     }
