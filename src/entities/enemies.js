@@ -85,6 +85,36 @@ export const MOBS = {
     xp: 52, gold: [14, 30], attackRange: 2.8, attackCd: 2.7, behavior: 'melee',
     color: 0x6a5a4a, glowColor: 0xff9a4a, eyeColor: 0xffc46a,
   },
+
+  // ---- overworld families (worldmap.js spawn tables) ----
+  // undead
+  ghoul: { name: 'Fen Ghoul', family: 'undead', shape: 'husk', hp: 48, damage: 11, speed: 5.2, radius: 0.5, xp: 16, gold: [2, 8], attackRange: 1.5, attackCd: 1.2, behavior: 'melee', color: 0x4a4a3c, glowColor: 0x9ae84a, eyeColor: 0xd2ff8a },
+  revenant: { name: 'Barrow Revenant', family: 'undead', shape: 'brute', hp: 130, damage: 18, speed: 2.7, radius: 0.9, xp: 44, gold: [10, 24], attackRange: 2.2, attackCd: 2.5, behavior: 'melee', color: 0x3c4250, glowColor: 0x8ab4ff, eyeColor: 0xcfe4ff },
+  // beasts
+  direbore: { name: 'Direbore', family: 'beast', shape: 'brute', hp: 90, damage: 15, speed: 3.2, radius: 0.85, xp: 32, gold: [6, 16], attackRange: 2.2, attackCd: 2.2, behavior: 'charger', color: 0x4a3a2a, glowColor: 0xff8a4a, eyeColor: 0xffaa55 },
+  frostmane: { name: 'Frostmane Alpha', family: 'beast', shape: 'stalker', hp: 55, damage: 14, speed: 7.8, radius: 0.55, xp: 30, gold: [5, 14], attackRange: 1.7, attackCd: 1.0, behavior: 'charger', color: 0x8a9aa8, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff },
+  // insects
+  webmaw: { name: 'Web-Maw Matriarch', family: 'insect', shape: 'witch', hp: 60, damage: 13, speed: 3.6, radius: 0.6, xp: 34, gold: [7, 16], attackRange: 9, attackCd: 2.2, behavior: 'caster', color: 0x3a3226, glowColor: 0xd9e8b4, eyeColor: 0xf0ffc8, projectile: { speed: 13, color: 0x9ad45a } },
+  swarmlet: { name: 'Glimmer Swarm', family: 'insect', shape: 'wisp', hp: 18, damage: 7, speed: 7.0, radius: 0.4, xp: 12, gold: [1, 5], attackRange: 1.3, attackCd: 0.9, behavior: 'melee', color: 0x5a8a4a, glowColor: 0xffd24a, eyeColor: 0xfff0b4 },
+  // reptiles
+  scalesnapper: { name: 'Scalesnapper', family: 'reptile', shape: 'stalker', hp: 65, damage: 15, speed: 4.8, radius: 0.6, xp: 28, gold: [5, 13], attackRange: 1.9, attackCd: 1.4, behavior: 'melee', color: 0x4a5a34, glowColor: 0xffd24a, eyeColor: 0xffe8a8 },
+  duneserpent: { name: 'Dune Serpent', family: 'reptile', shape: 'stalker', hp: 46, damage: 13, speed: 8.2, radius: 0.5, xp: 26, gold: [4, 12], attackRange: 1.6, attackCd: 1.0, behavior: 'charger', color: 0xb08a5a, glowColor: 0xffc46a, eyeColor: 0xffe0a0 },
+  // elementals
+  emberling: { name: 'Emberling', family: 'elemental', shape: 'wisp', hp: 24, damage: 10, speed: 6.4, radius: 0.42, xp: 18, gold: [3, 9], attackRange: 12, attackCd: 1.8, behavior: 'caster', color: 0x6a2a1a, glowColor: 0xff6a2a, eyeColor: 0xffd0a0, projectile: { speed: 15, color: 0xff6a2a } },
+  stormling: { name: 'Stormling', family: 'elemental', shape: 'wisp', hp: 28, damage: 11, speed: 6.8, radius: 0.44, xp: 20, gold: [3, 10], attackRange: 13, attackCd: 1.7, behavior: 'caster', color: 0x3a3a6a, glowColor: 0xcfb6ff, eyeColor: 0xe8dcff, projectile: { speed: 19, color: 0xcfb6ff } },
+  // constructs
+  shardling: { name: 'Crystal Shardling', family: 'construct', shape: 'brute', hp: 105, damage: 16, speed: 2.6, radius: 0.9, xp: 40, gold: [10, 22], attackRange: 2.0, attackCd: 2.4, behavior: 'melee', color: 0x5a5a8a, glowColor: 0x7ab8ff, eyeColor: 0xcfe4ff },
+  // humanoids
+  marauder: { name: 'Dune Marauder', family: 'humanoid', shape: 'stalker', hp: 40, damage: 12, speed: 6.4, radius: 0.48, xp: 22, gold: [5, 13], attackRange: 1.5, attackCd: 1.1, behavior: 'melee', color: 0x8a6a4a, glowColor: 0xffc46a, eyeColor: 0xffe0b4 },
+  cultist: { name: 'Ash Cultist', family: 'humanoid', shape: 'witch', hp: 36, damage: 14, speed: 3.8, radius: 0.5, xp: 26, gold: [6, 15], attackRange: 12, attackCd: 2.2, behavior: 'caster', color: 0x4a3434, glowColor: 0xff7a4a, eyeColor: 0xffb48a, projectile: { speed: 14, color: 0xff7a4a } },
+  // giants
+  frostJotunn: { name: 'Frost Jotunn', family: 'giant', shape: 'brute', hp: 220, damage: 26, speed: 2.4, radius: 1.2, xp: 70, gold: [18, 40], attackRange: 3.0, attackCd: 2.8, behavior: 'melee', color: 0x6a7a8a, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff },
+  // aquatics
+  murklurker: { name: 'Murklurker', family: 'aquatic', shape: 'stalker', hp: 50, damage: 12, speed: 5.6, radius: 0.52, xp: 24, gold: [4, 11], attackRange: 1.6, attackCd: 1.2, behavior: 'melee', color: 0x2a4a4a, glowColor: 0x4affd2, eyeColor: 0xb4fff0 },
+  // plant
+  thornling: { name: 'Thornling', family: 'plant', shape: 'wisp', hp: 22, damage: 9, speed: 5.8, radius: 0.42, xp: 14, gold: [2, 7], attackRange: 1.4, attackCd: 1.1, behavior: 'melee', color: 0x3a5a2a, glowColor: 0x8aff5a, eyeColor: 0xd2ffa8 },
+  // fae
+  gloamingFae: { name: 'Gloaming Fae', family: 'fae', shape: 'witch', hp: 30, damage: 11, speed: 5.4, radius: 0.46, xp: 24, gold: [5, 13], attackRange: 11, attackCd: 2.0, behavior: 'caster', color: 0x4a3a6a, glowColor: 0xd98aff, eyeColor: 0xf0cfff, projectile: { speed: 16, color: 0xd98aff } },
 };
 
 export const ELITE_MODS = [
@@ -144,6 +174,28 @@ const REGION_BOSSES = {
     attackRange: 3.0, attackCd: 2.4, behavior: 'bossCharger',
     color: 0x3a3a4a, glowColor: 0x7ab8ff, eyeColor: 0xcfe4ff, bossScale: 1.3,
   },
+
+  // ---- kingdom guardians (worldmap.js); scaled by mobDepth at spawn ----
+  hoarfrost: { id: 'hoarfrost', name: 'Jotunn King Hrivan', shape: 'boss', boss: true, hp: 1500, damage: 24, speed: 3.2, radius: 1.7, xp: 620, gold: [140, 300], attackRange: 3.2, attackCd: 2.5, behavior: 'boss', color: 0x4a5a6e, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff, bossScale: 1.7 },
+  widowQueen: { id: 'widowQueen', name: 'The Widow Queen', shape: 'witch', boss: true, hp: 1250, damage: 19, speed: 4.2, radius: 1.2, xp: 560, gold: [120, 270], attackRange: 15, attackCd: 1.9, behavior: 'bossCaster', color: 0x2a3a26, glowColor: 0x8aff5a, eyeColor: 0xd2ffa8, bossScale: 1.35 },
+  tideMother: { id: 'tideMother', name: 'Morveth the Deepbride', shape: 'witch', boss: true, hp: 1300, damage: 20, speed: 4.0, radius: 1.25, xp: 570, gold: [120, 270], attackRange: 14, attackCd: 2.0, behavior: 'bossCaster', color: 0x2a4a4a, glowColor: 0x4affd2, eyeColor: 0xb4fff0, bossScale: 1.35 },
+  magmaworm: { id: 'magmaworm', name: 'Pyrrhax the Magmaworm', shape: 'boss', boss: true, hp: 1900, damage: 26, speed: 3.5, radius: 1.8, xp: 720, gold: [170, 360], attackRange: 3.4, attackCd: 2.5, behavior: 'bossCharger', color: 0x5a2418, glowColor: 0xff5a2a, eyeColor: 0xffd0a0, bossScale: 1.8 },
+  prismLord: { id: 'prismLord', name: 'The Prism Sovereign', shape: 'witch', boss: true, hp: 1450, damage: 22, speed: 4.0, radius: 1.3, xp: 650, gold: [150, 320], attackRange: 16, attackCd: 1.8, behavior: 'bossCaster', color: 0x4a4a8a, glowColor: 0x7ab8ff, eyeColor: 0xcfe4ff, bossScale: 1.4 },
+  rootElder: { id: 'rootElder', name: 'Rootbound Elder', shape: 'brute', boss: true, hp: 1400, damage: 21, speed: 3.0, radius: 1.8, xp: 600, gold: [130, 290], attackRange: 3.2, attackCd: 2.4, behavior: 'bossCharger', color: 0x2a4a22, glowColor: 0x7dff8a, eyeColor: 0xd2ffb0, bossScale: 1.7 },
+  krakenSpawn: { id: 'krakenSpawn', name: 'Skarrn the Tide-Fury', shape: 'brute', boss: true, hp: 1600, damage: 24, speed: 3.2, radius: 1.7, xp: 660, gold: [150, 320], attackRange: 3.0, attackCd: 2.3, behavior: 'bossCharger', color: 0x26424a, glowColor: 0x4affd2, eyeColor: 0xb4fff0, bossScale: 1.6 },
+  cinderMatriarch: { id: 'cinderMatriarch', name: 'Vashtka, Cinder Matriarch', shape: 'witch', boss: true, hp: 1500, damage: 24, speed: 4.0, radius: 1.3, xp: 680, gold: [150, 330], attackRange: 15, attackCd: 1.9, behavior: 'bossCaster', color: 0x5a2a1a, glowColor: 0xff6a2a, eyeColor: 0xffd0a0, bossScale: 1.4 },
+  duneKing: { id: 'duneKing', name: 'The Sandfang Pharaoh', shape: 'boss', boss: true, hp: 1650, damage: 23, speed: 3.3, radius: 1.6, xp: 640, gold: [150, 320], attackRange: 3.1, attackCd: 2.4, behavior: 'boss', color: 0x8a6a3a, glowColor: 0xffd24a, eyeColor: 0xfff0b4, bossScale: 1.6 },
+  stoneThane: { id: 'stoneThane', name: 'Thane Borug of Teeth', shape: 'boss', boss: true, hp: 1950, damage: 26, speed: 3.0, radius: 1.8, xp: 730, gold: [170, 360], attackRange: 3.3, attackCd: 2.6, behavior: 'bossCharger', color: 0x5a5a64, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff, bossScale: 1.7 },
+  hoarStag: { id: 'hoarStag', name: 'The Hoar-Stag', shape: 'brute', boss: true, hp: 1450, damage: 22, speed: 3.6, radius: 1.5, xp: 620, gold: [140, 300], attackRange: 3.0, attackCd: 2.2, behavior: 'bossCharger', color: 0x8a9aa8, glowColor: 0x9ad4ff, eyeColor: 0xe0f2ff, bossScale: 1.9 },
+  paleSovereign: { id: 'paleSovereign', name: 'The Pale Sovereign', shape: 'witch', boss: true, hp: 1550, damage: 23, speed: 3.8, radius: 1.3, xp: 660, gold: [150, 320], attackRange: 15, attackCd: 2.0, behavior: 'bossCaster', color: 0x3c4250, glowColor: 0x8ab4ff, eyeColor: 0xcfe4ff, bossScale: 1.4 },
+  ashenCaliph: { id: 'ashenCaliph', name: 'The Ashen Caliph', shape: 'witch', boss: true, hp: 1600, damage: 25, speed: 4.0, radius: 1.3, xp: 700, gold: [160, 340], attackRange: 16, attackCd: 1.8, behavior: 'bossCaster', color: 0x8a6a4a, glowColor: 0xffd24a, eyeColor: 0xfff0b4, bossScale: 1.45 },
+  quetzalKing: { id: 'quetzalKing', name: 'The Quetzal Sovereign', shape: 'witch', boss: true, hp: 1500, damage: 23, speed: 4.4, radius: 1.25, xp: 660, gold: [150, 320], attackRange: 14, attackCd: 1.9, behavior: 'bossCaster', color: 0x3a6a4a, glowColor: 0x5aff9a, eyeColor: 0xbdffd9, bossScale: 1.4 },
+  drownedChoir: { id: 'drownedChoir', name: 'The Drowned Choir', shape: 'witch', boss: true, hp: 1550, damage: 24, speed: 3.9, radius: 1.3, xp: 680, gold: [150, 330], attackRange: 15, attackCd: 1.9, behavior: 'bossCaster', color: 0x2e3428, glowColor: 0x9ae84a, eyeColor: 0xd2ff8a, bossScale: 1.45 },
+  queenOfBoughs: { id: 'queenOfBoughs', name: 'Queen of a Thousand Boughs', shape: 'witch', boss: true, hp: 1600, damage: 24, speed: 4.0, radius: 1.3, xp: 690, gold: [155, 330], attackRange: 15, attackCd: 1.9, behavior: 'bossCaster', color: 0x2a5230, glowColor: 0x7dff8a, eyeColor: 0xd2ffb0, bossScale: 1.45 },
+  glassIdol: { id: 'glassIdol', name: 'The Golden Idol', shape: 'boss', boss: true, hp: 1850, damage: 25, speed: 3.4, radius: 1.7, xp: 740, gold: [180, 380], attackRange: 3.2, attackCd: 2.4, behavior: 'boss', color: 0x9a7a3a, glowColor: 0xffd24a, eyeColor: 0xfff0b4, bossScale: 1.65 },
+  thunderMonarch: { id: 'thunderMonarch', name: 'Volkanur the Thunder Monarch', shape: 'boss', boss: true, hp: 2100, damage: 28, speed: 3.5, radius: 1.8, xp: 820, gold: [200, 420], attackRange: 3.4, attackCd: 2.5, behavior: 'boss', color: 0x3a3a6a, glowColor: 0xcfb6ff, eyeColor: 0xe8dcff, bossScale: 1.75 },
+  prismDevourer: { id: 'prismDevourer', name: 'The Prismatic Devourer', shape: 'boss', boss: true, hp: 2200, damage: 28, speed: 3.4, radius: 1.8, xp: 850, gold: [210, 440], attackRange: 3.4, attackCd: 2.5, behavior: 'bossCharger', color: 0x4a4a8a, glowColor: 0xd98aff, eyeColor: 0xf0cfff, bossScale: 1.8 },
+  nightmareSylph: { id: 'nightmareSylph', name: 'Nightmaress', shape: 'witch', boss: true, hp: 1900, damage: 27, speed: 4.2, radius: 1.3, xp: 800, gold: [190, 400], attackRange: 16, attackCd: 1.8, behavior: 'bossCaster', color: 0x241a34, glowColor: 0x8a2be2, eyeColor: 0xd2b4ff, bossScale: 1.5 },
 };
 Object.assign(BOSSES, REGION_BOSSES);
 
