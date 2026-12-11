@@ -32,7 +32,7 @@ export class ProjectileSystem {
     return m;
   }
 
-  spawn({ x, y, z, target = null, dir = null, speed = 20, damage = 10, element = 'physical', color = 0xffffff, radius = 0.3, kind = 'bolt', fromPlayer = true, pierce = false, crit = false, explodeRadius = 0, life = 2.5, homing = 6 }) {
+  spawn({ x, y, z, target = null, dir = null, speed = 20, damage = 10, element = 'physical', color = 0xffffff, radius = 0.3, kind = 'bolt', fromPlayer = true, pierce = false, crit = false, explodeRadius = 0, life = 2.5, homing = 6, onHit = null }) {
     const mesh = this._getMesh(kind, color, radius);
     let dx, dz;
     if (target && target.mesh) { dx = target.mesh.position.x - x; dz = target.mesh.position.z - z; }
@@ -43,7 +43,7 @@ export class ProjectileSystem {
       mesh, x, y, z,
       vx: (dx / len) * speed, vz: (dz / len) * speed,
       speed, target, damage, element, fromPlayer, pierce, crit, explodeRadius, radius,
-      life, homing, color, dead: false, hitUids: new Set(),
+      life, homing, color, onHit, dead: false, hitUids: new Set(),
     };
     this.list.push(p);
     mesh.position.set(x, y, z);
@@ -99,7 +99,7 @@ export class ProjectileSystem {
         if (pl && !pl.dead) {
           const d = Math.hypot(pl.mesh.position.x - p.x, pl.mesh.position.z - p.z);
           if (d < p.radius + 0.5) {
-            this.game.onProjectileHitEnemyBolt(p);
+            this.game.onProjectileHitPlayer(p);
             this._kill(p, i, true);
             continue;
           }

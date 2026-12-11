@@ -22,7 +22,9 @@ export class LootSystem {
 
   spawnItem(x, z, opts = {}) {
     geos();
-    const item = generateItem(this.game.rngLocal, opts);
+    // rngLocal only exists inside generated areas; fall back for town/overworld drops
+    const rng = this.game.rngLocal || new RNG(`loot:${Date.now()}:${Math.random()}`);
+    const item = generateItem(rng, opts);
     const rarity = item.rarity;
 
     const g = new THREE.Group();

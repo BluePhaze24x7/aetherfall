@@ -2,7 +2,7 @@
 import { CLASS_LIST } from '../data/classes.js';
 import { loadSave, clearSave } from '../systems/save.js';
 
-const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹' };
+const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹', bloodknight: '🗡️', templar: '✳️', wildshaper: '🌿', arcanist: '🔮', duskblade: '🌑' };
 
 export class Screens {
   constructor(game) {

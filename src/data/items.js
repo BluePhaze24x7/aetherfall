@@ -174,6 +174,11 @@ export function startingWeapon(classId) {
     stormcaller: { slot: 'weapon', base: 'Focus of Sparks', damage: 12, aspd: 1.05 },
     necromancer: { slot: 'weapon', base: 'Bone Scythe', damage: 12, aspd: 0.95 },
     warden: { slot: 'weapon', base: 'Heartwood Bow', damage: 12, aspd: 1.15 },
+    bloodknight: { slot: 'weapon', base: 'Oathblade of the Crimson Vow', damage: 13, aspd: 0.95 },
+    templar: { slot: 'weapon', base: 'Sanctified Warblade', damage: 13, aspd: 0.9 },
+    wildshaper: { slot: 'weapon', base: 'Brambleheart Staff', damage: 12, aspd: 1.0 },
+    arcanist: { slot: 'weapon', base: 'Ninth Lens Orb', damage: 12, aspd: 1.0 },
+    duskblade: { slot: 'weapon', base: 'Nightfall Daggers', damage: 11, aspd: 1.3 },
   };
   const b = baseItems[classId];
   return { uid: `it_start_${classId}`, slot: b.slot, rarity: 'normal', ilvl: 1, base: b.base, name: b.base, armor: 0, damage: b.damage, aspd: b.aspd, stats: {}, affixText: [], legendaries: [] };

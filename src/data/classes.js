@@ -96,6 +96,91 @@ export const CLASSES = {
       { id: 'spiritcompanion', name: 'Spirit Companion', icon: '🦌', desc: 'Summon a spectral dire-stag guardian to maul foes at your side for 14s.', cooldown: 20, mana: 40, element: 'nature', unlock: 10 },
     ],
   },
+
+  bloodknight: {
+    id: 'bloodknight',
+    name: 'Blood Knight',
+    title: 'Oathblade of the Crimson Vow',
+    blurb: 'Traded a piece of their soul for a blade that drinks. Every strike pays the debt back in vitality.',
+    colors: { body: 0x5e1420, trim: 0xd84a5a, glow: 0xc22a3a, weapon: 0x241014 },
+    weapon: 'sword',
+    base: { hp: 130, mana: 80, hpRegen: 2.0, manaRegen: 4.5, moveSpeed: 7.2, damage: 13, armor: 9, crit: 0.08 },
+    hpPerLevel: 13, manaPerLevel: 7,
+    skills: [
+      { id: 'sanguinebolt', name: 'Sanguine Bolt', icon: '🗡️', desc: 'Hurl a bolt of congealed blood that drinks 30% of the harm it deals.', cooldown: 0.6, mana: 9, element: 'shadow', unlock: 1 },
+      { id: 'sanguinenova', name: 'Sanguine Nova', icon: '🩸', desc: 'A ring of razored scarlet erupts around you, healing you for part of the damage.', cooldown: 7, mana: 26, element: 'shadow', unlock: 3 },
+      { id: 'crimsonward', name: 'Crimson Ward', icon: '🛡️', desc: 'Vow-steelplate of coagulated blood absorbs damage and thickens your stride.', cooldown: 18, mana: 30, element: 'physical', unlock: 6 },
+      { id: 'hemomancy', name: 'Bloodletting', icon: '⚔️', desc: 'Open every wound you have inflicted at once. Great damage, greater recklessness.', cooldown: 15, mana: 40, element: 'shadow', unlock: 10 },
+    ],
+  },
+
+  templar: {
+    id: 'templar',
+    name: 'Templar of the Last Light',
+    title: 'Shield of the Dying Flame',
+    blurb: 'The final order of the Sanctum, keeping vigil over a god that stopped answering. Hope, forged in plate.',
+    colors: { body: 0x8a8468, trim: 0xf0e6b8, glow: 0xffe9a0, weapon: 0x4a4638 },
+    weapon: 'sword',
+    base: { hp: 140, mana: 90, hpRegen: 2.2, manaRegen: 5, moveSpeed: 6.8, damage: 12, armor: 12, crit: 0.05 },
+    hpPerLevel: 14, manaPerLevel: 8,
+    skills: [
+      { id: 'smite', name: 'Smite', icon: '✳️', desc: 'A searing judgment on the foe before you; the light burns what darkness hides.', cooldown: 0.8, mana: 10, element: 'holy', unlock: 1 },
+      { id: 'sanctify', name: 'Sanctify', icon: '✨', desc: 'Ground a circle of dawnlight that knits your wounds closed for a time.', cooldown: 12, mana: 28, element: 'holy', unlock: 3 },
+      { id: 'aegis', name: 'Aegis of Faith', icon: '🛡️', desc: 'Raise an unwavering barrier of hardened prayer. It does not break. Quickly.', cooldown: 22, mana: 35, element: 'holy', unlock: 6 },
+      { id: 'judgement', name: 'Judgement', icon: '⚡', desc: 'Call down a pillar of retributive light upon your cursor.', cooldown: 9, mana: 38, element: 'holy', unlock: 10 },
+    ],
+  },
+
+  wildshaper: {
+    id: 'wildshaper',
+    name: 'Wildshaper',
+    title: 'Voice Between the Antler and the Root',
+    blurb: 'Half-listener, half-storm. The wild does not obey Wildshapers — it borrows them.',
+    colors: { body: 0x3e4a26, trim: 0xb8d06a, glow: 0x8ae04a, weapon: 0x2c3018 },
+    weapon: 'staff',
+    base: { hp: 120, mana: 100, hpRegen: 2.4, manaRegen: 5.5, moveSpeed: 7.4, damage: 10, armor: 8, crit: 0.07 },
+    hpPerLevel: 12, manaPerLevel: 9,
+    skills: [
+      { id: 'thornlash', name: 'Thorn Lash', icon: '🌵', desc: 'Whip nearby foes with grasping brambles that tear on the retreat.', cooldown: 0.7, mana: 9, element: 'nature', unlock: 1 },
+      { id: 'verdantsurge', name: 'Verdant Surge', icon: '🌱', desc: 'Roots burst beneath your foes, rooting them while sap floods your veins.', cooldown: 8, mana: 25, element: 'nature', unlock: 3 },
+      { id: 'bestialform', name: 'Bestial Form', icon: '🐺', desc: 'Take the shape of the great grey wolf: swifter, sharper, and very hungry.', cooldown: 24, mana: 35, element: 'nature', unlock: 6 },
+      { id: 'wrathofgroves', name: 'Wrath of Groves', icon: '🌳', desc: 'The forest recalls an old grudge: a storm of splinters pounds a wide area.', cooldown: 15, mana: 42, element: 'nature', unlock: 10 },
+    ],
+  },
+
+  arcanist: {
+    id: 'arcanist',
+    name: 'Arcanist',
+    title: 'Errant of the Ninth Lens',
+    blurb: 'Reads the world as an equation and insists on solving it aloud. Reality tolerates this poorly.',
+    colors: { body: 0x24344e, trim: 0x7ad9ff, glow: 0xff7ad9, weapon: 0x141c28 },
+    weapon: 'orb',
+    base: { hp: 95, mana: 140, hpRegen: 1.1, manaRegen: 8, moveSpeed: 7.2, damage: 11, armor: 4, crit: 0.07 },
+    hpPerLevel: 8, manaPerLevel: 12,
+    skills: [
+      { id: 'arcaneforce', name: 'Arcane Force', icon: '🔮', desc: 'A raw lance of compressed possibility. Cheap, fast, unreasonably effective.', cooldown: 0.55, mana: 8, element: 'arcane', unlock: 1 },
+      { id: 'spellweave', name: 'Spellweave', icon: '🌀', desc: 'Unravel a nearby foe into its constituent spells and scatter them.', cooldown: 6, mana: 22, element: 'arcane', unlock: 3 },
+      { id: 'manaform', name: 'Mana Form', icon: '💠', desc: 'Phase your body into pure aether: brief invulnerability and a mana flush.', cooldown: 16, mana: 0, element: 'arcane', unlock: 6 },
+      { id: 'singularity', name: 'Singularity', icon: '🕳️', desc: 'Fold a point of spacetime onto your cursor. Everything nearby is drawn in.', cooldown: 16, mana: 50, element: 'arcane', unlock: 10 },
+    ],
+  },
+
+  duskblade: {
+    id: 'duskblade',
+    name: 'Duskblade',
+    title: 'Knife at the Edge of Evening',
+    blurb: 'Kills are simple. The hard part is being seen. This one never is.',
+    colors: { body: 0x1e2230, trim: 0x5a6a8a, glow: 0x8a9aff, weapon: 0x0e1018 },
+    weapon: 'sword',
+    base: { hp: 110, mana: 95, hpRegen: 1.5, manaRegen: 6, moveSpeed: 8.0, damage: 12, armor: 6, crit: 0.14 },
+    hpPerLevel: 11, manaPerLevel: 8,
+    skills: [
+      { id: 'umbralstrike', name: 'Umbral Strike', icon: '🌑', desc: 'Step through the shadow of your foe and surface inside their guard.', cooldown: 0.65, mana: 10, element: 'shadow', unlock: 1 },
+      { id: 'fanofknives', name: 'Fan of Knives', icon: '🔪', desc: 'A whirling arc of blades that shreds everything within arm\u2019s reach.', cooldown: 5, mana: 22, element: 'physical', unlock: 3 },
+      { id: 'shadowveil', name: 'Shadow Veil', icon: '👤', desc: 'Dissolve into veil: untouchable, unhurried, and extremely rude to witnesses.', cooldown: 18, mana: 26, element: 'shadow', unlock: 6 },
+      { id: 'eclipsestep', name: 'Eclipse Step', icon: '🌘', desc: 'Become the eclipse: every shadow within sight conspires to strike at once.', cooldown: 14, mana: 40, element: 'shadow', unlock: 10 },
+    ],
+  },
 };
 
 export const CLASS_LIST = Object.values(CLASSES);

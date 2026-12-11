@@ -220,7 +220,7 @@ export class Player {
     for (const k in this.buffs) {
       this.buffs[k].timeLeft -= dt;
       if (this.buffs[k].timeLeft <= 0) {
-        if (k === 'bloodrite') { /* regen ends */ }
+        if (this.buffs[k].bubble) this.mesh.remove(this.buffs[k].bubble);
         delete this.buffs[k];
       }
     }

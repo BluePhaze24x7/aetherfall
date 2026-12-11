@@ -615,6 +615,8 @@ export class Game {
   spawnProjectile(opts) { return this.projectiles.spawn(opts); }
 
   dealDamageToEnemy(enemy, amount, { element = 'physical', crit = false, silent = false } = {}) {
+    // skills sometimes pass a rollHit({amount, crit}) result; normalize it
+    if (amount !== null && typeof amount === 'object') { crit = amount.crit || crit; amount = amount.amount; }
     if (!enemy || !enemy.alive || !isFinite(amount) || amount <= 0) return;
     // Immolation burns attackers
     if (this.player.buffs.immolate && element !== 'fire' && dist2D(enemy.mesh.position.x, enemy.mesh.position.z, this.player.mesh.position.x, this.player.mesh.position.z) < 4 && !silent) {
@@ -629,6 +631,7 @@ export class Game {
   }
 
   explodeAt(x, z, radius, damage, element = 'fire', source = null) {
+    if (damage !== null && typeof damage === 'object') damage = damage.amount;
     const color = { fire: 0xff6a2a, frost: 0x66d9ff, lightning: 0xcfb6ff, shadow: 0x8a2be2, nature: 0x7dff8a }[element] || 0xffffff;
     this.fx.explosion(x, z, color, radius);
     for (const e of this.enemies) {
@@ -638,7 +641,15 @@ export class Game {
     }
   }
 
-  onProjectileHitPlayer(p) {
+  onProjectileHitPlayer(p, e = null) {
+    if (e) {
+      // player projectile struck an enemy
+      this.dealDamageToEnemy(e, p.damage, { element: p.element, crit: p.crit });
+      if (typeof p.onHit === 'function') p.onHit(e, p.damage);
+      this.fx.burst({ x: p.x, y: p.y, z: p.z, color: p.color, count: 8, speed: 4, life: 0.3 });
+      return;
+    }
+    // enemy bolt struck the player
     this.player.damage(p.damage, null);
     this.fx.burst({ x: p.x, y: p.y, z: p.z, color: p.color, count: 10, speed: 4, life: 0.3 });
   }
@@ -847,11 +858,13 @@ export class Game {
         }
       }
     }
-    // ice shroud cleanup
-    const shroud = this.player.buffs.iceshroud;
-    if (shroud && shroud.timeLeft <= 0) {
-      if (shroud.bubble) { this.player.mesh.remove(shroud.bubble); shroud.bubble = null; }
-      this.player.shield = 0;
+    // protective-bubble buffs (iceshroud / aegis)
+    for (const key of ['iceshroud', 'aegis']) {
+      const shroud = this.player.buffs[key];
+      if (shroud && shroud.timeLeft <= 0 && shroud.bubble) {
+        this.player.mesh.remove(shroud.bubble);
+        shroud.bubble = null;
+      }
     }
 
     // portal / interactable proximity
