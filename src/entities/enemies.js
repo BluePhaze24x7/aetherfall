@@ -1,0 +1,380 @@
+import * as THREE from 'three';
+import { buildEnemyModel } from './models.js';
+import { dist2D, angleTo, turnToward } from '../utils/math.js';
+
+// ---------- mob archetypes ----------
+export const MOBS = {
+  husk: {
+    name: 'Hollow Husk', shape: 'husk', hp: 34, damage: 7, speed: 4.2, radius: 0.55,
+    xp: 12, gold: [2, 6], attackRange: 1.6, attackCd: 1.4, behavior: 'melee',
+    color: 0x4a4458, glowColor: 0x7a6aff, eyeColor: 0xb0a4ff,
+    lore: 'Once travelers. Now echoes with hunger.',
+  },
+  stalker: {
+    name: 'Dusk Stalker', shape: 'stalker', hp: 22, damage: 6, speed: 7.4, radius: 0.45,
+    xp: 10, gold: [1, 5], attackRange: 1.5, attackCd: 1.0, behavior: 'melee',
+    color: 0x1f2d26, glowColor: 0x39ff88, eyeColor: 0x39ff88,
+  },
+  witch: {
+    name: 'Bog Hag', shape: 'witch', hp: 28, damage: 9, speed: 3.4, radius: 0.5,
+    xp: 16, gold: [4, 10], attackRange: 13, attackCd: 2.4, behavior: 'caster',
+    color: 0x3a2440, glowColor: 0xb44aff, eyeColor: 0xff5ad9,
+    projectile: { speed: 14, color: 0xb44aff },
+  },
+  brute: {
+    name: 'Rift Brute', shape: 'brute', hp: 95, damage: 16, speed: 3.1, radius: 0.8,
+    xp: 30, gold: [8, 18], attackRange: 2.2, attackCd: 2.2, behavior: 'charger',
+    color: 0x54301e, glowColor: 0xff7a2a, eyeColor: 0xff7a2a,
+  },
+  wisp: {
+    name: 'Lost Wisp', shape: 'wisp', hp: 14, damage: 4, speed: 6.2, radius: 0.4,
+    xp: 7, gold: [1, 3], attackRange: 1.3, attackCd: 1.1, behavior: 'melee',
+    color: 0x7dff8a, glowColor: 0x7dff8a, eyeColor: 0xffffff,
+  },
+};
+
+export const ELITE_MODS = [
+  { id: 'fast', name: 'Swift', color: 0xffd24a, mult: { speed: 1.5 }, bonus: {} },
+  { id: 'warded', name: 'Warded', color: 0x4aa8ff, mult: { hp: 2.2 }, bonus: {} },
+  { id: 'fire', name: 'Ember-touched', color: 0xff6a2a, mult: { damage: 1.3 }, bonus: { aura: 'fire' } },
+  { id: 'frost', name: 'Rime-bound', color: 0x66d9ff, mult: {}, bonus: { onHitSlow: true } },
+  { id: 'vengeful', name: 'Vengeful', color: 0xd94aff, mult: { hp: 1.4, damage: 1.2 }, bonus: { explodeOnDeath: true } },
+  { id: 'mirror', name: 'Mirror Image', color: 0xc8c8ff, mult: { speed: 1.2, hp: 1.3 }, bonus: {} },
+];
+
+export const BOSSES = {
+  moloch: {
+    id: 'moloch', name: 'Moloch, the Ashen Tyrant', shape: 'boss', boss: true,
+    hp: 1500, damage: 22, speed: 3.6, radius: 1.6, xp: 600, gold: [150, 300],
+    attackRange: 3.2, attackCd: 2.6, behavior: 'boss',
+    color: 0x3a1410, glowColor: 0xff4400, eyeColor: 0xffaa00, bossScale: 1.5,
+  },
+  morrigan: {
+    id: 'morrigan', name: 'Morrigan, Queen of Static', shape: 'witch', boss: true,
+    hp: 1200, damage: 18, speed: 4.2, radius: 1.2, xp: 520, gold: [120, 260],
+    attackRange: 16, attackCd: 1.9, behavior: 'bossCaster',
+    color: 0x241a4a, glowColor: 0xa87bff, eyeColor: 0xe0c8ff,
+  },
+  thornwood: {
+    id: 'thornwood', name: 'Thornwood, the Hollow Grove', shape: 'brute', boss: true,
+    hp: 1700, damage: 20, speed: 3.0, radius: 1.7, xp: 650, gold: [160, 320],
+    attackRange: 3.0, attackCd: 2.4, behavior: 'bossCharger',
+    color: 0x1e3a22, glowColor: 0x7dff8a, eyeColor: 0xd2ffdd, bossScale: 1.6,
+  },
+};
+export const BOSSES_BY_DEPTH = ['moloch', 'morrigan', 'thornwood'];
+
+let uidCounter = 0;
+
+export class Enemy {
+  constructor(game, mobId, x, z, { depth = 1, elite = false, boss = null } = {}) {
+    this.game = game;
+    this.uid = ++uidCounter;
+    this.def = boss ? BOSSES[boss] : MOBS[mobId];
+    this.isBoss = !!boss;
+    this.eliteMod = elite ? ELITE_MODS[Math.floor(Math.random() * ELITE_MODS.length)] : null;
+    this.elite = this.eliteMod;
+
+    // scale with depth
+    const scale = 1 + (depth - 1) * 0.45;
+    const m = this.elite ? (this.elite.mult || {}) : {};
+    this.maxHp = Math.round(this.def.hp * scale * (this.isBoss ? 1 + (depth - 1) * 0.6 : 1) * (m.hp || 1));
+    this.hp = this.maxHp;
+    this.damage = Math.round(this.def.damage * scale * (m.damage || 1));
+    this.speed = this.def.speed * (m.speed || 1);
+    this.xpValue = Math.round(this.def.xp * (this.elite ? 3 : 1) * (1 + (depth - 1) * 0.3));
+    this.goldValue = this.def.gold;
+
+    this.alive = true;
+    this.attackCd = 0;
+    this.state = 'idle';
+    this.spawnX = x; this.spawnZ = z;
+    this.wanderT = 0;
+    this.wanderDir = 0;
+    this.charge = null;          // {dx,dz,t} for chargers/boss
+    this.stagger = 0;            // hit flash timer
+    this.rng = () => Math.random();
+
+    this.mesh = buildEnemyModel(this.def);
+    this.mesh.position.set(x, 0, z);
+    this.facing = Math.random() * Math.PI * 2;
+    this.animT = Math.random() * 10;
+
+    if (this.elite) this._applyEliteVisual();
+    if (this.isBoss) this._applyBossAura();
+
+    game.scene.add(this.mesh);
+  }
+
+  _applyEliteVisual() {
+    const mod = this.eliteMod;
+    if (!mod) return;
+    // pulsing aura ring
+    const ringMat = new THREE.MeshBasicMaterial({ color: mod.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(this.def.radius + 0.2, this.def.radius + 0.45, 32), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    this.mesh.add(ring);
+    this.eliteRing = ring;
+    // upward tint on body emissive
+    this.mesh.traverse((o) => {
+      if (o.isMesh && o.material && o.material.emissive) {
+        o.material = o.material.clone();
+        o.material.emissive.setHex(mod.color);
+        o.material.emissiveIntensity = Math.max(o.material.emissiveIntensity, 0.5);
+      }
+    });
+  }
+
+  _applyBossAura() {
+    const auraMat = new THREE.MeshBasicMaterial({ color: this.def.glowColor, transparent: true, opacity: 0.16, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const aura = new THREE.Mesh(new THREE.CircleGeometry(this.def.radius * 2.4, 32), auraMat);
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05;
+    this.mesh.add(aura);
+    const light = new THREE.PointLight(this.def.glowColor, 25, 16, 2);
+    light.position.y = 4;
+    this.mesh.add(light);
+  }
+
+  get position() { return this.mesh.position; }
+  get radius() { return this.def.radius; }
+
+  takeDamage(amount, source) {
+    if (!this.alive) return false;
+    this.hp -= amount;
+    this.stagger = 0.15;
+    // Aggro on hit, even if out of natural aggro range.
+    this.state = 'chase';
+    if (this.hp <= 0) { this.die(source); return true; }
+    return false;
+  }
+
+  die(source) {
+    this.alive = false;
+    this.game.onEnemyKilled(this);
+  }
+
+  update(dt, player) {
+    if (!this.alive) return;
+    this.animT += dt;
+    this.attackCd = Math.max(0, this.attackCd - dt);
+    this.stagger = Math.max(0, this.stagger - dt);
+    this.dt = dt;
+    const pos = this.mesh.position;
+    const d = dist2D(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+
+    // elite/aura animations
+    if (this.eliteRing) this.eliteRing.rotation.z += dt * 1.5;
+    if (this.mesh.userData.halo) {
+      const s = 1 + Math.sin(this.animT * 5) * 0.15;
+      this.mesh.userData.halo.scale.setScalar(s);
+    }
+    if (this.mesh.userData.crown) this.mesh.userData.crown.rotation.z += dt * 0.8;
+    if (this.mesh.userData.orb) this.mesh.userData.orb.position.y = 1.2 + Math.sin(this.animT * 3) * 0.1;
+
+    // AI behavior
+    const engageRange = this.isBoss ? 60 : 22;   // aggro radius
+    const leashRange = this.isBoss ? 40 : 34;    // how far from spawn it will chase
+    const dSpawn = dist2D(pos.x, pos.z, this.spawnX, this.spawnZ);
+
+    if (player.dead) { this.state = 'idle'; }
+    else if (d < engageRange || this.state === 'chase') this.state = 'chase';
+
+    switch (this.def.behavior) {
+      case 'melee': this._meleeAI(dt, player, d, pos); break;
+      case 'caster': this._casterAI(dt, player, d, pos, dSpawn, leashRange); break;
+      case 'charger': this._chargerAI(dt, player, d, pos); break;
+      case 'boss': this._bossAI(dt, player, d, pos); break;
+      case 'bossCaster': this._bossCasterAI(dt, player, d, pos); break;
+      case 'bossCharger': this._bossChargerAI(dt, player, d, pos); break;
+      default: break;
+    }
+
+    // world collision
+    if (this.game.world.collide) this.game.world.collide(pos, this.def.radius * 0.8);
+
+    // face & simple gait
+    this.mesh.rotation.y = turnToward(this.mesh.rotation.y, this.facing, 8 * dt);
+    const moving = this.state === 'chase';
+    const bob = moving ? Math.abs(Math.sin(this.animT * this.speed * 1.7)) * 0.08 : 0;
+    const breathe = Math.sin(this.animT * 2) * 0.02;
+    if (!this.isBoss) pos.y = bob + breathe;
+
+    // fire-aura elite: trail embers
+    if (this.elite && this.elite.bonus.aura === 'fire' && Math.random() < dt * 8) {
+      this.game.fx.trail(pos.x, 1, pos.z, 0xff6a2a, 1, 0.4, 0.5);
+    }
+  }
+
+  _meleeAI(dt, player, d, pos) {
+    if (this.state === 'chase') {
+      if (d > this.def.attackRange) {
+        this._moveToward(pos, player.mesh.position, this.speed);
+        this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+      } else {
+        this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+        if (this.attackCd <= 0) {
+          this.attackCd = this.def.attackCd;
+          this._attack(player);
+        }
+      }
+    } else {
+      this._wander(dt, pos);
+    }
+  }
+
+  _casterAI(dt, player, d, pos, dSpawn, leashRange) {
+    const preferred = 9;
+    if (this.state === 'chase' && dSpawn < leashRange) {
+      if (d > preferred + 2) this._moveToward(pos, player.mesh.position, this.speed);
+      else if (d < preferred - 3) this._moveAway(pos, player.mesh.position, this.speed * 0.8);
+      this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+      if (this.attackCd <= 0 && d < this.def.attackRange) {
+        this.attackCd = this.def.attackCd;
+        this._castAt(player);
+      }
+    } else {
+      this._wander(dt, pos);
+    }
+  }
+
+  _chargerAI(dt, player, d, pos) {
+    if (this.charge) {
+      this.charge.t -= dt;
+      pos.x += this.charge.dx * 14 * dt;
+      pos.z += this.charge.dz * 14 * dt;
+      // impact
+      if (dist2D(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z) < this.def.radius + 0.8) {
+        player.damage(this.damage * 1.3, this);
+        this.game.fx.burst({ x: pos.x, y: 1, z: pos.z, color: 0xff7a2a, count: 16, speed: 6, life: 0.4 });
+        this.game.engine.shake(0.5, 0.25);
+        this.game.audio.play('explosion');
+        this.charge = null;
+        this.attackCd = this.def.attackCd;
+      }
+      if (this.charge && this.charge.t <= 0) this.charge = null;
+      return;
+    }
+    if (this.state === 'chase') {
+      this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+      if (this.attackCd <= 0 && d < 12 && d > 3) {
+        // launch charge
+        const ang = this.facing;
+        this.charge = { dx: Math.sin(ang), dz: Math.cos(ang), t: 0.7 };
+        this.game.audio.play('swing');
+        this.attackCd = this.def.attackCd + 1.5;
+        return;
+      }
+      if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, this.speed);
+      else if (this.attackCd <= 0) {
+        this.attackCd = this.def.attackCd;
+        this._attack(player);
+      }
+    } else this._wander(dt, pos);
+  }
+
+  _bossAI(dt, player, d, pos) { this._bossCommon(dt, player, d, pos, 'melee'); }
+  _bossChargerAI(dt, player, d, pos) { this._bossCommon(dt, player, d, pos, 'charger'); }
+  _bossCasterAI(dt, player, d, pos) {
+    this._bossCommon(dt, player, d, pos, 'caster');
+  }
+
+  _bossCommon(dt, player, d, pos, style) {
+    // Boss phases: below 50% HP enrage (speed + attack rate)
+    const enraged = this.hp < this.maxHp * 0.5;
+    const spd = this.speed * (enraged ? 1.35 : 1);
+    this.facing = angleTo(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z);
+
+    if (enraged && Math.random() < dt * 10) this.game.fx.trail(pos.x, 2, pos.z, this.def.glowColor, 1, 0.5, 0.8);
+
+    if (style === 'caster') {
+      if (d > 8) this._moveToward(pos, player.mesh.position, spd);
+      if (this.attackCd <= 0 && d < this.def.attackRange) {
+        this.attackCd = (enraged ? 1.2 : 1.9);
+        this._castAt(player, true);
+      }
+      return;
+    }
+    if (style === 'charger' && !this.charge && this.attackCd <= 0 && d < 14 && d > 4) {
+      const ang = this.facing;
+      this.charge = { dx: Math.sin(ang), dz: Math.cos(ang), t: 0.9 };
+      this.attackCd = 3.5;
+      this.game.audio.play('bossRoar');
+    }
+    if (this.charge) {
+      this.charge.t -= dt;
+      pos.x += this.charge.dx * 12 * dt;
+      pos.z += this.charge.dz * 12 * dt;
+      this.game.fx.trail(pos.x, 1, pos.z, this.def.glowColor, 2, 0.4, 0.6);
+      if (dist2D(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z) < this.def.radius + 1) {
+        player.damage(this.damage * 1.2, this);
+        this.game.engine.shake(0.8, 0.4);
+        this.game.audio.play('explosion');
+        this.charge = null;
+      }
+      if (this.charge?.t <= 0) this.charge = null;
+      else return;
+    }
+    if (d > this.def.attackRange) this._moveToward(pos, player.mesh.position, spd);
+    else if (this.attackCd <= 0) {
+      this.attackCd = enraged ? 1.6 : 2.6;
+      this._bossSlam(player, pos);
+    }
+  }
+
+  _bossSlam(player, pos) {
+    this.game.fx.ring({ x: pos.x, z: pos.z, color: this.def.glowColor, from: 1, to: 7, life: 0.5 });
+    this.game.fx.burst({ x: pos.x, y: 1.5, z: pos.z, color: this.def.glowColor, count: 30, speed: 9, life: 0.6 });
+    this.game.engine.shake(0.6, 0.3);
+    this.game.audio.play('explosion');
+    if (dist2D(pos.x, pos.z, player.mesh.position.x, player.mesh.position.z) < 6.5) player.damage(this.damage, this);
+  }
+
+  _attack(player) {
+    this.game.audio.play('swing');
+    this.game.fx.burst({ x: player.mesh.position.x, y: 1.2, z: player.mesh.position.z, color: this.def.glowColor || 0xff5555, count: 8, speed: 4, life: 0.3, size: 0.3 });
+    player.damage(this.damage, this);
+    if (this.elite?.bonus.onHitSlow) {
+      // chill player briefly via move debuff stored on player
+      player._slowUntil = performance.now() / 1000 + 2;
+    }
+  }
+
+  _castAt(player, big = false) {
+    const proj = this.def.projectile || { speed: 12, color: 0xb44aff };
+    this.game.audio.play(big ? 'shadow' : 'zapDeath');
+    this.game.spawnProjectile({
+      x: this.mesh.position.x, y: 1.5, z: this.mesh.position.z,
+      target: player, speed: proj.speed, damage: this.damage * (big ? 1.2 : 1),
+      color: proj.color, radius: big ? 0.45 : 0.3, kind: 'enemyBolt', fromPlayer: false,
+    });
+  }
+
+  _moveToward(pos, target, speed) {
+    const dt = this.dt || 0.016;
+    const ang = angleTo(pos.x, pos.z, target.x, target.z);
+    pos.x += Math.sin(ang) * speed * dt;
+    pos.z += Math.cos(ang) * speed * dt;
+  }
+
+  _moveAway(pos, target, speed) {
+    const dt = this.dt || 0.016;
+    const ang = angleTo(pos.x, pos.z, target.x, target.z) + Math.PI;
+    pos.x += Math.sin(ang) * speed * dt;
+    pos.z += Math.cos(ang) * speed * dt;
+    this.facing = angleTo(pos.x, pos.z, target.x, target.z);
+  }
+
+  _wander(dt, pos) {
+    this.wanderT -= dt;
+    if (this.wanderT <= 0) {
+      this.wanderT = 1.5 + Math.random() * 3;
+      this.wanderDir = this.rng() < 0.4 ? -1 : Math.random() * Math.PI * 2;
+    }
+    if (this.wanderDir !== -1) {
+      pos.x += Math.sin(this.wanderDir) * this.speed * 0.35 * dt;
+      pos.z += Math.cos(this.wanderDir) * this.speed * 0.35 * dt;
+      this.facing = this.wanderDir;
+    }
+  }
+}
