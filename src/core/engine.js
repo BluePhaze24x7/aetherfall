@@ -56,7 +56,7 @@ export class Engine {
   setFog(color, near = 30, far = 90) {
     const c = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.12);
     this.scene.background = c;
-    this.scene.fog = new THREE.FogExp2(color, 2.2 / Math.max(far, 1));
+    this.scene.fog = new THREE.FogExp2(color, 3.0 / Math.max(far, 1));
   }
 
   addUpdater(fn) { this.updaters.push(fn); return fn; }

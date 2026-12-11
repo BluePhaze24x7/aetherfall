@@ -397,7 +397,7 @@ export class Game {
       this.rngLocal = new RNG(seed);
       this.world = generateDungeon(this, depth, seed);
       const theme = this.world.theme;
-      this.engine.setFog(theme.fog, 30, 80);
+      this.engine.setFog(theme.fog, 30, 260);
       // sky light tinted by theme but kept reasonably bright for vertical faces
       this.hemi.color.setHex(theme.ambient).lerp(new THREE.Color(0xffffff), 0.55);
       this.hemi.intensity = 1.15;
