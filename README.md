@@ -105,10 +105,15 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   progress, autosave to `localStorage` (continue from the title screen).
 - **Combat**: click-to-move / click-to-attack, hold-LMB streaming, crits,
   armor mitigation, life-on-hit, thorns, shields, crowd control (chill /
-  root / freeze), damage numbers, screen shake, knockback, summons.
+  root / freeze), damage numbers, element-tinted hit sparks, screen shake,
+  knockback, summons, and death animations (creatures sink away, elites pop
+  a soul-ring, bosses explode).
 - **Enemies**: 30+ mob archetypes across 11 families with distinct AI
   (melee, kiting casters, chargers, swarm wisps, archers) plus a guardian
   boss per kingdom and multi-phase legacy bosses with enrage and arena slams.
+  Bodies are layered procedural rigs — jointed limbs, horns, pauldrons,
+  snouts and tails, crystal golems, orbiting caster motes — with animated
+  gaits, per-instance color variation and personal glow.
 - **Audio**: 100% synthesized WebAudio — spell SFX, UI feedback, and adaptive
   ambient pads per area. No audio files.
 - **Achievements**: 23 "deeds" spanning combat, levels, guardians, dungeon

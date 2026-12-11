@@ -453,6 +453,7 @@ export class Game {
   _clearWorld() {
     for (const e of this.enemies) this.engine.scene.remove(e.mesh);
     this.enemies.length = 0;
+    if (this._dying) { for (const d of this._dying) this.engine.scene.remove(d.mesh); this._dying.length = 0; }
     this.bossEnemy = null;
     this.bossSpawned = false;
     for (const c of this.chests) this.engine.scene.remove(c);
@@ -651,6 +652,12 @@ export class Game {
     const died = enemy.takeDamage(amount);
     if (!silent) this.hud.damageText(enemy.mesh.position.x, enemy.mesh.position.z, amount, crit, element);
     if (!died && Math.random() < 0.4) this.audio.play('hit');
+    // impact sparks on connected hits
+    if (!died && !silent && enemy.alive && Math.random() < 0.7) {
+      const col = { fire: 0xff6a2a, frost: 0x99e5ff, lightning: 0xcfb6ff, shadow: 0x8a2be2, nature: 0x7dff8a }[element] || 0xffe8b0;
+      this.fx.trail(enemy.mesh.position.x, enemy.mesh.position.y + 0.9, enemy.mesh.position.z, col, crit ? 6 : 3, 0.3, 0.5);
+      if (crit) this.fx.flash({ x: enemy.mesh.position.x, z: enemy.mesh.position.z, color: col, intensity: 12, distance: 6, life: 0.15 });
+    }
     // life on hit
     const loh = this.player.stats.lifeOnHit;
     if (loh > 0) this.player.heal(loh);
@@ -729,11 +736,37 @@ export class Game {
       }
     }
 
-    // remove mesh (fade via scale)
-    enemy.mesh.scale.setScalar(0.01);
-    enemy.mesh.visible = false;
+    // mesh sinks and shrinks away instead of popping out
     const idx = this.enemies.indexOf(enemy);
     if (idx >= 0) this.enemies.splice(idx, 1);
+    this._beginDeathFade(enemy);
+  }
+
+  _beginDeathFade(enemy) {
+    const mesh = enemy.mesh;
+    this._dying = this._dying || [];
+    this._dying.push({ mesh, t: 0, baseY: mesh.position.y, elite: enemy.elite, glowColor: enemy.def.glowColor });
+    if (this._dying.length === 1) this._deathUpd = this._deathUpd || this.engine.addUpdater((dt) => this._updateDeathFades(dt));
+    if (enemy.elite) this.fx.ring({ x: mesh.position.x, z: mesh.position.z, color: enemy.def.glowColor || 0xffd24a, from: 0.4, to: enemy.radius * 3, life: 0.4 });
+    if (enemy.isBoss) this.fx.explosion(mesh.position.x, mesh.position.z, enemy.def.glowColor || 0xff8822, 8);
+  }
+
+  _updateDeathFades(dt) {
+    if (!this._dying || !this._dying.length) {
+      if (this._deathUpd) { this.engine.removeUpdater(this._deathUpd); this._deathUpd = null; }
+      return;
+    }
+    for (let i = this._dying.length - 1; i >= 0; i--) {
+      const d = this._dying[i];
+      d.t += dt * 2.2;
+      const k = Math.min(d.t, 1);
+      d.mesh.scale.setScalar(Math.max(0.01, 1 - k * 0.9));
+      d.mesh.position.y = d.baseY - k * k * 1.2;
+      if (d.t >= 1) {
+        this.engine.scene.remove(d.mesh);
+        this._dying.splice(i, 1);
+      }
+    }
   }
 
   onBossDefeated() {
@@ -968,7 +1001,7 @@ export class Game {
     this.minions.update(dt);
     this.loot.update(dt);
     this.fx.update(dt);
-    updateChests(dt, this.chests);
+    updateChests(dt, this.chests, this.fx);
     this._applyGroundHeight();
 
     // immolation burn aura

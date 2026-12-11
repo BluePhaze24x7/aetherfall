@@ -34,11 +34,18 @@ export function openChest(chest, game) {
   return true;
 }
 
-export function updateChests(dt, chests) {
+export function updateChests(dt, chests, fx = null) {
   for (const c of chests) {
     if (!c.userData.opened) {
-      // gentle inviting pulse
-      c.userData.glow.intensity = 0;
+      // gentle inviting pulse + drifting gold motes
+      const u = c.userData;
+      u.pulseT = (u.pulseT || 0) + dt;
+      u.glow.intensity = 2.2 + Math.sin(u.pulseT * 2.4) * 1.4;
+      u.sparkT = (u.sparkT || Math.random() * 2) - dt;
+      if (fx && u.sparkT <= 0) {
+        u.sparkT = 1.2 + Math.random() * 1.6;
+        fx.trail(c.position.x, c.position.y + 0.9, c.position.z, 0xffd24a, 3, 0.8, 0.5);
+      }
       continue;
     }
     c.userData.openT = Math.min(c.userData.openT + dt * 3, 1);
