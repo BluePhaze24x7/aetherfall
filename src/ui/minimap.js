@@ -9,7 +9,8 @@ const MINIMAP_RANGE = 110;   // world units from player to minimap edge
 const LEGEND = [
   ['▲', 'You'], ['●', ' enemy'], ['◆', ' elite'], ['▼', ' boss'],
   ['◇', ' guardian'], ['■', ' treasure'], ['✦', ' relic / chronicle'],
-  ['🔵', ' waystone'], ['△', ' cave / dungeon'], ['', ' village hub'],
+  ['🔵', ' waystone'], ['△', ' cave / dungeon'], ['〰', ' fishing water'],
+  ['', ' village hub'],
 ];
 
 export function initMinimap(hud) {
@@ -49,6 +50,7 @@ function drawShape(ctx, kind, x, y, clamped, r = 3.4) {
       ctx.closePath(); ctx.fillStyle = '#fff2a8'; break;
     case 'npc': ctx.arc(x, y, r * 0.7, 0, 7); ctx.fillStyle = '#7de08a'; break;
     case 'waystone': ctx.arc(x, y, r * 0.85, 0, 7); ctx.fillStyle = '#7ad9ff'; break;
+    case 'fish': ctx.arc(x, y, r * 0.9, 0, 7); ctx.fillStyle = '#4ab8e8'; break;
     case 'entrance':
       ctx.moveTo(x - r, y + r * 0.8); ctx.lineTo(x, y - r); ctx.lineTo(x + r, y + r * 0.8);
       ctx.closePath(); ctx.fillStyle = clamped ? '#9a8fae' : '#c9c2dd'; break;

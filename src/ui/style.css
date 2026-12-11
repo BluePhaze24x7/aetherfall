@@ -125,6 +125,45 @@ button:disabled { opacity: 0.45; cursor: default; }
 .boss-fill { height: 100%; background: linear-gradient(90deg, #8a1a0a, #e85a1a); transition: width 0.2s; }
 
 /* ---------- notifications ---------- */
+/* ---------- fishing ---------- */
+.fish-prompt {
+  position: absolute; bottom: 26%; left: 50%; transform: translateX(-50%);
+  background: rgba(10, 22, 34, 0.8); border: 1px solid #3a7a9a; border-radius: 8px;
+  padding: 6px 14px; font-size: 0.95rem; color: #9adcf5; letter-spacing: 1px;
+  text-shadow: 0 1px 3px #000; pointer-events: none;
+  animation: fishPulse 1.6s ease-in-out infinite;
+}
+@keyframes fishPulse { 0%, 100% { box-shadow: 0 0 8px rgba(90, 200, 255, 0.2); } 50% { box-shadow: 0 0 18px rgba(90, 200, 255, 0.5); } }
+.fish-game {
+  position: fixed; inset: 0; z-index: 55;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 22vh; pointer-events: none;
+}
+.fg-box {
+  width: min(520px, 80vw);
+  background: linear-gradient(180deg, rgba(12, 24, 38, 0.95), rgba(8, 14, 24, 0.95));
+  border: 1px solid #3a7a9a; border-radius: 10px; padding: 14px 18px;
+  box-shadow: 0 0 30px rgba(90, 200, 255, 0.3);
+}
+.fg-title { font-size: 1.1rem; color: #d8ecf8; margin-bottom: 10px; text-align: center; text-shadow: 0 1px 3px #000; }
+.fg-species { font-weight: bold; }
+.fg-track {
+  position: relative; height: 22px; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(180deg, #0a1a2a, #12304a);
+  border: 1px solid #2a5a7a;
+}
+.fg-zone {
+  position: absolute; top: 0; bottom: 0; border-radius: 4px;
+  background: linear-gradient(180deg, #ffd24a, #d8961a);
+  box-shadow: 0 0 12px rgba(255, 210, 74, 0.7);
+}
+.fg-marker {
+  position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px;
+  background: #ffffff; box-shadow: 0 0 8px rgba(255, 255, 255, 0.9);
+  border-radius: 2px; transform: translateX(-50%);
+}
+.fg-hint { text-align: center; margin-top: 8px; font-size: 0.85rem; color: #8ab4d8; }
+
 .announce {
   position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
   font-size: 1.6rem; letter-spacing: 3px; text-shadow: 0 0 14px currentColor, 0 2px 4px #000;

@@ -116,8 +116,16 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   gaits, per-instance color variation and personal glow.
 - **Audio**: 100% synthesized WebAudio — spell SFX, UI feedback, and adaptive
   ambient pads per area. No audio files.
-- **Achievements**: 23 "deeds" spanning combat, levels, guardians, dungeon
-  depth, waystones, treasure, lore, legendaries, wealth, and playtime.
+- **Fishing**: every kingdom holds procedurally placed water — glacial lakes,
+  poison fens, desert oases, lava pools and seacoast inlets — each with a
+  fisher's shack on the shore. Walk up and press **F** to cast; a sweeping
+  timing bar opens the strike window and landing a perfect hit doubles the
+  purse. 46 species across 14 biome tables (common → **legendary**, e.g. the
+  Aurora Trout and Kraken Fry), each with its own blurb; catches feed the
+  **Angler's Codex** journal tab (J) and persist across saves.
+- **Achievements**: 28 "deeds" spanning combat, levels, guardians, dungeon
+  depth, waystones, treasure, lore, legendaries, wealth, fishing, and
+  playtime.
   Unlock toasts slide in under the minimap; press **P** for the full
   Deeds panel with progress bars. Every unlocked deed can be **shared with
   friends** — native share sheet on supported devices (📣), clipboard
@@ -125,8 +133,9 @@ Every class and every kingdom has a story, and the world hides all 34 of them:
   persist in your save.
 - **Mapping**: a live round **minimap** tracks landmarks and threats —
   village hub, waystone, cave/dungeon entrances, the guardian shrine,
-  unopened **treasure** caches, undiscovered **relic** shrines, and nearby
-  enemies (orange dots, elites in red, bosses as red triangles). Press **T**
+  unopened **treasure** caches, undiscovered **relic** shrines, **fishing
+  waters**, and nearby enemies (orange dots, elites in red, bosses as red
+  triangles). Press **T**
   for the expanded continent map: every kingdom you've walked, scroll to
   zoom, POI labels, and a full legend. Off-screen points of interest clamp
   to the minimap rim so treasures and quests are always findable.
@@ -146,7 +155,7 @@ both are supported at the same time, hot-pluggable.
 | Q / E | Health / mana flask |
 | I | Inventory & equipment |
 | Space | Return to town |
-| F | Waystone travel (near a waystone) |
+| F | Waystone travel (near a waystone) · fish at water's edge · Space to strike |
 | Tab | World map (in the overworld) |
 | T | Expanded map — landmarks, treasure & quest indicators |
 | J | Lore journal — chronicles, relics, class folios |

@@ -6,6 +6,7 @@ import { RARITY, SLOT_LABELS } from '../data/items.js';
 import { CLASSES, CLASS_LIST } from '../data/classes.js';
 import { CLASS_LORE, CLASS_RELICS, chronicleFor } from '../data/lore.js';
 import { KINGDOMS } from '../data/worldmap.js';
+import { ALL_FISH } from '../data/fishes.js';
 
 const SLOT_ICONS = { weapon: '🗡️', helm: '③', chest: '🛡️', boots: '🥾', ring: '💍', amulet: '📿' };
 const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹' };
@@ -37,6 +38,9 @@ export class HUD {
 
       <div class="announce" id="announce"></div>
 
+      <div class="fish-prompt" id="fish-prompt" style="display:none"></div>
+      <div class="fish-game" id="fish-game" style="display:none"></div>
+
       <div class="waystone-menu" id="waystone-menu" style="display:none"></div>
       <div class="kingdom-map" id="kingdom-map" style="display:none"></div>
       <div class="lore-overlay" id="lore-overlay" style="display:none"></div>
@@ -44,7 +48,8 @@ export class HUD {
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
         <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore &nbsp; <b>T</b> map &nbsp; <b>P</b> deeds<br>
-        <b>WASD</b> move &nbsp; <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Space</b> town &nbsp; <b>Esc</b> pause
+        <b>WASD</b> move &nbsp; <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Space</b> town &nbsp; <b>Esc</b> pause<br>
+        <b>F</b> fish at lakes &amp; seas
       </div>
 
       <div class="hud-bar">
@@ -334,9 +339,17 @@ export class HUD {
     const chronCount = Object.keys(state.chronicles).length;
     const relicCount = Object.keys(state.relics).length;
     const readCount = Object.keys(state.readClasses).length;
+    const fishCount = Object.keys(g.fishingLog || {}).length;
 
     let body = '';
-    if (tab === 'regions') {
+    if (tab === 'fish') {
+      const log = g.fishingLog || {};
+      const species = ALL_FISH;
+      body = species.map((sp) => log[sp.id]
+        ? `<div class="lj-entry"><div class="lj-entry-title" style="color:#${sp.color.toString(16).padStart(6, '0')}">${sp.name} <span style="font-size:0.8em;color:#8a7a5a">(${sp.rarity}) ×${log[sp.id]}</span></div><div class="lj-entry-text">${sp.blurb}${sp.region ? ` <i>Waters of ${sp.region}.</i>` : ''}</div></div>`
+        : `<div class="lj-entry lj-locked"><div class="lj-entry-title">? ???</div><div class="lj-entry-text">An unnamed fin hides in ${sp.region ? `the waters of ${sp.region}` : 'some distant water'}. Cast a line there to record it.</div></div>`
+      ).join('');
+    } else if (tab === 'regions') {
       body = KINGDOMS.map((k) => {
         const known = !!state.chronicles[k.id];
         const c = chronicleFor(k.id);
@@ -373,11 +386,12 @@ export class HUD {
       <div class="lj-panel">
         <div class="lj-head">
           <div class="lj-title">Chronicle of Aetherfall <span class="lj-close">[J] close · [Esc] close</span></div>
-          <div class="lj-counts">Chronicles ${chronCount}/${KINGDOMS.length} · Relics ${relicCount}/10 · Backstories ${readCount}/10</div>
+          <div class="lj-counts">Chronicles ${chronCount}/${KINGDOMS.length} · Relics ${relicCount}/10 · Backstories ${readCount}/10 · Fish ${fishCount}/${ALL_FISH.length}</div>
         </div>
         <div class="lj-tabs">
           <button class="lj-tab${tab === 'regions' ? ' on' : ''}" data-tab="regions">Regions (${chronCount}/24)</button>
           <button class="lj-tab${tab === 'classes' ? ' on' : ''}" data-tab="classes">Classes (${readCount}/10)</button>
+          <button class="lj-tab${tab === 'fish' ? ' on' : ''}" data-tab="fish">🎣 Angler\u2019s Codex (${fishCount}/${ALL_FISH.length})</button>
         </div>
         <div class="lj-body">${body}</div>
       </div>`;
@@ -425,6 +439,83 @@ export class HUD {
     clearTimeout(this._achToastTimer);
     this._achToastTimer = setTimeout(() => el.classList.remove('show'), 3400);
   }
+
+  // ---------- fishing ----------
+  setFishingPrompt(text) {
+    const el = this.$('fish-prompt');
+    if (!el) return;
+    if (!text || this.fishingActive) { el.style.display = 'none'; return; }
+    el.textContent = text;
+    el.style.display = 'block';
+  }
+
+  // Timing minigame: a marker sweeps a bar; press at the highlight.
+  // Returns via onResolve({ caught, species, quality }) — quality 0..1.
+  showFishingBite(species, windowSec, onResolve) {
+    this.fishingActive = true;
+    this.$('fish-prompt').style.display = 'none';
+    const el = this.$('fish-game');
+    const pct = (w) => Math.min(96, Math.max(8, w)).toFixed(1);
+    el.innerHTML = `
+      <div class="fg-box">
+        <div class="fg-title">A bite! <span class="fg-species" style="color:#${species.color.toString(16).padStart(6, '0')}">${species.name}</span></div>
+        <div class="fg-track"><div class="fg-zone" id="fg-zone"></div><div class="fg-marker" id="fg-marker"></div></div>
+        <div class="fg-hint">press <b>Space</b> inside the golden band</div>
+      </div>`;
+    el.style.display = 'flex';
+    const zone = el.querySelector('#fg-zone');
+    const marker = el.querySelector('#fg-marker');
+    // zone center random within the bar
+    const zw = Math.max(10, 34 / (species.difficulty || 1));
+    const zc = 14 + Math.random() * (72 - zw);
+    zone.style.left = `${zc}%`;
+    zone.style.width = `${zw}%`;
+
+    let t = 0, dir = 1, pos = 0, done = false;
+    const speed = 90 * (species.difficulty || 1); // % per second
+    const finish = (caught, quality) => {
+      if (done) return;
+      done = true;
+      cleanup();
+      el.style.display = 'none';
+      this.fishingActive = false;
+      onResolve({ caught, species, quality });
+    };
+    const onKeyDown = (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        const center = zc + zw / 2;
+        const dist = Math.abs(pos - center);
+        const caught = dist <= zw / 2 + 1.5;
+        const quality = caught ? Math.max(0, 1 - dist / (zw / 2)) : 0;
+        finish(caught, quality);
+      } else if (e.code === 'Escape') {
+        finish(false, 0);
+      }
+    };
+    let last = performance.now();
+    let raf = 0;
+    const step = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      t += dt;
+      pos += dir * speed * dt;
+      if (pos >= 100) { pos = 100; dir = -1; }
+      if (pos <= 0) { pos = 0; dir = 1; }
+      marker.style.left = `${pos}%`;
+      if (t > windowSec * 2.4) { finish(false, 0); return; }  // too slow — it slips away
+      raf = requestAnimationFrame(step);
+    };
+    const cleanup = () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    raf = requestAnimationFrame(step);
+  }
+
+  get fishingActive() { return !!this._fishingActive; }
+  set fishingActive(v) { this._fishingActive = v; }
 
   // ---------- announcements ----------
   announce(text, color = '#eed9a4') {

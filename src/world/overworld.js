@@ -15,9 +15,13 @@ import { stdMat } from './geometry.js';
 import { relicsInKingdom } from '../data/lore.js';
 import { siteFor } from '../data/dungeon-loot.js';
 import { CLASSES } from '../data/classes.js';
+import { waterKindFor, buildWaterBody, buildFisherHut, rollBite } from './water.js';
+import { fishTableFor } from '../data/fishes.js';
 
 const HALF = KINGDOM_SIZE / 2;
 const SKIRT = 12;                        // mesh overlap past the border line
+
+const LAKE_NAMES = ['Mistmere', 'Silverpool', 'Glimmerwater', 'Stillfen Lake', 'Moonwell', 'Wander\u2019s Basin', 'Mirrorpool', 'Hush Lake'];
 
 // fbm2D centers around -0.5; normalize to [0,1].
 const n01 = (v) => v + 0.5;
@@ -237,9 +241,39 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
   kingdom._village = villageSpot;
   const villageY = heightAt(villageSpot.x, villageSpot.z);
 
+  // ---- lake definitions (carved into terrain inside the vertex loop) ----
+  const lakeDefs = [];
+  {
+    const lakeRng = new RNG(`lakes:${kingdom.id}`);
+    const kind = waterKindFor(kingdom, me.weightAt(centerX, centerZ));
+    const lakesWanted = (kingdom.biomes || []).some((b) => ['marsh', 'fen', 'coast', 'desert'].includes(b)) ? 2 : 1;
+    for (let li = 0; li < lakesWanted; li++) {
+      for (let tries = 0; tries < 24; tries++) {
+        const a = lakeRng.float(0, Math.PI * 2);
+        const rad = lakeRng.float(HALF * 0.3, HALF - 34);
+        const x = centerX + Math.cos(a) * rad, z = centerZ + Math.sin(a) * rad;
+        if (Math.hypot(x - villageSpot.x, z - villageSpot.z) < 52) continue;
+        if (lakeDefs.some((L) => Math.hypot(L.x - x, L.z - z) < L.r + 46)) continue;
+        const r = lakeRng.float(li === 0 ? 13 : 9, li === 0 ? 18 : 13);
+        lakeDefs.push({ x, z, r, kind, y: heightAt(x, z), name: lakeRng.pick(LAKE_NAMES) });
+        break;
+      }
+    }
+  }
+
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i) + centerX, z = pos.getZ(i) + centerZ;
     let y = heightAt(x, z);
+    // carve lake basins
+    for (const L of lakeDefs) {
+      const d = Math.hypot(x - L.x, z - L.z);
+      const ang = Math.atan2(z - L.z, x - L.x);
+      const edge = L.r * (1 + (n01(noise2D(Math.cos(ang) * 1.7 + L.x * 0.05, Math.sin(ang) * 1.7 + L.z * 0.05, 91)) - 0.5) * 0.34);
+      if (d < edge) {
+        const t = 1 - d / edge;
+        y -= L.r * 0.14 * t * t - t * L.r * 0.05;
+      }
+    }
     // skirt sinks slightly so border overlap never z-fights with the neighbor
     const skirtAmt = Math.max(0, Math.max(Math.abs(x - centerX), Math.abs(z - centerZ)) - HALF);
     pos.setY(i, y - Math.min(skirtAmt * 0.06, 0.8));
@@ -293,12 +327,42 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
   g.add(village.group);
   const vi = village.interactables.map((it) => ({ ...it, x: it.x + villageSpot.x, z: it.z + villageSpot.z, kingdom: kingdom.id }));
 
+  // ---- lakes (terrain already carved in the vertex loop above) ----
+  const waterBodies = [];
+  const lakeRng2 = new RNG(`lakeprops:${kingdom.id}`);
+  const fishTable = fishTableFor(kingdom);
+  for (const L of lakeDefs) {
+    const body = buildWaterBody(L.kind, { x: L.x, z: L.z, r: L.r, y: L.y, name: L.name });
+    body.name = `${L.name}`;
+    body.fishTable = fishTable;
+    g.add(body.group);
+    // fisher's shack at a shore point
+    const ha = lakeRng2.float(0, Math.PI * 2);
+    const hr = body.edgeRadius(ha) + 2.5;
+    const hx = L.x + Math.cos(ha) * hr, hz = L.z + Math.sin(ha) * hr;
+    const hut = buildFisherHut(null, lakeRng2.fork());
+    hut.position.set(hx, heightAt(hx, hz), hz);
+    hut.rotation.y = Math.atan2(L.x - hx, L.z - hz);
+    g.add(hut);
+    body.hut = { x: hx, z: hz };
+    waterBodies.push(body);
+  }
+  const nearestWater = (x, z) => {
+    let best = null, bd = Infinity;
+    for (const b of waterBodies) {
+      const d = dist2D(b.x, b.z, x, z) - b.r;
+      if (d < bd) { bd = d; best = b; }
+    }
+    return { body: best, dist: bd };
+  };
+
   // ---- props: scattered per biome weight, avoiding village + borders ----
   const propRng = new RNG(`props:${kingdom.id}`);
   const inVillage = (x, z) => Math.hypot(x - villageSpot.x, z - villageSpot.z) < village.radius + 6;
   const nearBorder = (x, z) => Math.abs(x - centerX) > HALF - 14 || Math.abs(z - centerZ) > HALF - 14;
   const guardianExcl = kingdom.guardian ? { x: kingdom._guardianPos?.x ?? centerX + 120, z: kingdom._guardianPos?.z ?? centerZ - 120, r: 18 } : null;
-  const okSpot = (x, z) => !inVillage(x, z) && !nearBorder(x, z) && (!guardianExcl || Math.hypot(x - guardianExcl.x, z - guardianExcl.z) > guardianExcl.r + 8);
+  const okSpot = (x, z) => !inVillage(x, z) && !nearBorder(x, z) && (!guardianExcl || Math.hypot(x - guardianExcl.x, z - guardianExcl.z) > guardianExcl.r + 8)
+    && waterBodies.every((w) => dist2D(w.x, w.z, x, z) > w.r * 1.25 + 3);
 
   const scatter = (count, wSel) => {
     const pts = [];
@@ -521,6 +585,9 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     interactables: vi,
     legacyPortals,
     entrances,
+    waterBodies,
+    nearestWater,
+    rollBite: (body, luck) => rollBite(body, Math, luck || 0),
     update(dt, time) {
       village.update(dt, time);
       if (weather) weather.userData.update(dt, time);
@@ -530,6 +597,7 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
       for (let i = 0; i < hazardMeshes.length; i++) {
         hazardMeshes[i].material.emissiveIntensity = 0.3 + Math.sin(time * 1.6 + i) * 0.15;
       }
+      for (const w of waterBodies) w.update(dt, time);
       for (const r of loreRelics) r.mesh.userData.update(dt, time);
     },
     portals: [],       // overworld has no portals; waystone handles travel

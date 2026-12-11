@@ -27,11 +27,16 @@ export const ACHIEVEMENTS = [
   { id: 'gold-1000', name: 'Hoarder', desc: 'Carry 1,000 gold at once.', icon: '🪙', target: 1000, get: (g) => g.player?.gold || 0 },
   { id: 'wealthy', name: 'Tycoon of the Reach', desc: 'Carry 10,000 gold at once.', icon: '💎', target: 10000, get: (g) => g.player?.gold || 0 },
   { id: 'hour', name: 'The Flame Endures', desc: 'Play for one full hour.', icon: '⏳', target: 3600, get: (g) => Math.floor(g.stats?.playtime || 0) },
+  { id: 'first-cast', name: 'First Cast', desc: 'Land your first fishing catch.', icon: '🎣', target: 1, get: (g) => g.achCounts?.fishCaught || 0 },
+  { id: 'angler-10', name: 'Riverwright', desc: 'Catch 10 fish.', icon: '🐟', target: 10, get: (g) => g.achCounts?.fishCaught || 0 },
+  { id: 'angler-30', name: 'The Patient Line', desc: 'Catch 30 fish.', icon: '🪝', target: 30, get: (g) => g.achCounts?.fishCaught || 0 },
+  { id: 'angler-legend', name: 'Leviathan\u2019s Toll', desc: 'Land a legendary fish.', icon: '🐋', target: 1, get: (g) => g.achCounts?.fishLegendary || 0 },
+  { id: 'angler-variety', name: 'The Angler\u2019s Codex', desc: 'Catch 12 different species across Aetherfall.', icon: '📖', target: 12, get: (g) => Object.keys(g.fishingLog || {}).length },
 ];
 const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
 export function initAchievements(game) {
-  game.achState = { unlocked: {}, counts: { guardiansKilled: 0, chestsOpened: 0, legendaryFound: 0 }, felled: {} };
+  game.achState = { unlocked: {}, counts: { guardiansKilled: 0, chestsOpened: 0, legendaryFound: 0, fishCaught: 0, fishLegendary: 0 }, felled: {} };
   game.achCounts = game.achState.counts;
   game._achQueue = [];
   game._achChecking = 0;
@@ -41,7 +46,7 @@ export function loadAchievements(game, save) {
   const a = save?.achievements;
   game.achState = {
     unlocked: a?.unlocked || {},
-    counts: { guardiansKilled: a?.counts?.guardiansKilled || 0, chestsOpened: a?.counts?.chestsOpened || 0, legendaryFound: a?.counts?.legendaryFound || 0 },
+    counts: { guardiansKilled: a?.counts?.guardiansKilled || 0, chestsOpened: a?.counts?.chestsOpened || 0, legendaryFound: a?.counts?.legendaryFound || 0, fishCaught: a?.counts?.fishCaught || 0, fishLegendary: a?.counts?.fishLegendary || 0 },
     felled: a?.felled || {},
   };
   game.achCounts = game.achState.counts;

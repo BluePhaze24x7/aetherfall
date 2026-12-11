@@ -144,6 +144,8 @@ export class Game {
     this.loreState = { chronicles: {}, relics: {}, readClasses: {} };
     initAchievements(this);
     this.waystones = new Set(['hearthvale']);   // the capital waystone is known from the start
+    this.fishingLog = {};
+    this.fishingTotal = 0;
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
     this.screens.hideAll();
@@ -180,6 +182,8 @@ export class Game {
       }
     }
     this.waystones = new Set(save.waystones || []);
+    this.fishingLog = save.fishingLog || {};
+    this.fishingTotal = save.fishingTotal || 0;
     this.player = new Player(this, save.classId);
     this.player.level = save.level;
     this.player.xp = save.xp;
@@ -950,6 +954,7 @@ export class Game {
         if (this._nearWaystone) this._openWaystoneTravel();
         else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
       }
+      if (input.consumed('Pad:A') && this._fishTarget) this._castFishingLine();
       if (input.consumed('Pad:X')) { const sk = this.player.def.skills[0]; if (sk) this._castAtCursor(sk.id); }
       if (input.consumed('Pad:Y')) { const sk = this.player.def.skills[1]; if (sk) this._castAtCursor(sk.id); }
       if (input.consumed('Pad:RB')) { const sk = this.player.def.skills[2]; if (sk) this._castAtCursor(sk.id); }
@@ -979,6 +984,7 @@ export class Game {
       if (input.consumed('KeyJ')) this.hud.toggleJournal();
       if (input.consumed('KeyF')) {
         if (this._nearWaystone) this._openWaystoneTravel();
+        else if (this._fishTarget) this._castFishingLine();
         else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
       }
       if (input.consumed('Space')) {
@@ -993,7 +999,13 @@ export class Game {
     }
 
     // world sim
-    if (this.world) this.world.update(dt, this.engine.time);
+    if (this.world) {
+      this.world.update(dt, this.engine.time);
+      this._updateFishingPrompt(dt);
+    } else {
+      this._fishTarget = null;
+      this.hud.setFishingPrompt(null);
+    }
     this.player.update(dt, input, this.enemies);
 
     for (const e of [...this.enemies]) e.update(dt, this.player);
@@ -1136,6 +1148,8 @@ export class Game {
     }
     // kingdom guardian (unfelled)
     if (w.shrinePos && !cache?.bossKilled) out.push({ kind: 'guardian', x: w.shrinePos.x, z: w.shrinePos.z, label: 'Guardian' });
+    // fishing waters (shack/hut position)
+    for (const wb of (w.waterBodies || [])) if (wb.hut) out.push({ kind: 'fish', x: wb.hut.x, z: wb.hut.z, label: wb.name });
     // enemies near the player
     const p = this.player?.mesh?.position;
     if (p) {
@@ -1396,6 +1410,62 @@ export class Game {
       this.hud.announce(`${k ? k.name : 'This land'}: ${chronicle.text || 'The pages are silent.'}`, '#c9b89a');
       this.hud.showJournal('regions');
     }
+  }
+
+  // ---- fishing ----
+  // Track the nearest fishable water body; drives the F prompt and the cast.
+  _updateFishingPrompt(dt) {
+    if (this.hud.fishingActive || !this.world?.waterBodies?.length) { this._fishTarget = null; this.hud.setFishingPrompt(null); return; }
+    const pp = this.player?.mesh.position;
+    if (!pp) { this.hud.setFishingPrompt(null); return; }
+    const { body, dist } = this.world.nearestWater(pp.x, pp.z);
+    const near = body && dist < 6 ? body : null;
+    this._fishTarget = near;
+    this.hud.setFishingPrompt(near ? `🎣 ${near.name} — press F to fish` : null);
+    this._fishNudges = this._fishNudges || {};
+    if (near && !this._fishNudges[near.name]) {
+      this._fishNudges[near.name] = true;
+      this.hud.announce(`You found ${near.name} — the fish here bite gladly`, '#6ad9ff');
+    }
+  }
+
+  _castFishingLine() {
+    const body = this._fishTarget;
+    if (!body || this.hud.fishingActive) return;
+    this.audio.play('potion');
+    this.fx.ring({ x: body.x + (this.player.mesh.position.x - body.x) * 0.6, z: body.z + (this.player.mesh.position.z - body.z) * 0.6, color: 0x6ad9ff, from: 0.2, to: 1.4, life: 0.5 });
+    const luck = Math.min(0.6, this.player.level * 0.02);
+    const bite = this.world.rollBite(body, luck);
+    // brief anticipation beat before the strike window opens
+    this.hud.announce('The line goes taut…', '#6ad9ff');
+    this.hud.showFishingBite(bite.species, bite.windowSec, (res) => this._resolveFishing(res));
+  }
+
+  _resolveFishing({ caught, species, quality }) {
+    this.fishingTotal = (this.fishingTotal || 0) + 1;
+    if (!caught) {
+      this.audio.play('uiClick');
+      this.hud.announce(`It slipped away… ${species.name} mocks you from the deep`, '#9a8fae');
+      return;
+    }
+    // perfect strikes and rare species pay more
+    const bonus = quality > 0.85 ? 2 : 1;
+    const gold = Math.max(1, Math.round(species.sell * bonus));
+    this.player.gold += gold;
+    this.achCounts.fishCaught = (this.achCounts.fishCaught || 0) + 1;
+    if (species.rarity === 'legendary') this.achCounts.fishLegendary = (this.achCounts.fishLegendary || 0) + 1;
+    this.fishingLog = this.fishingLog || {};
+    this.fishingLog[species.id] = (this.fishingLog[species.id] || 0) + 1;
+    this.audio.play('potion');
+    const hex = `#${species.color.toString(16).padStart(6, '0')}`;
+    const tag = species.rarity !== 'common' ? ` (${species.rarity})` : '';
+    if (quality > 0.85) {
+      this.hud.announce(`PERFECT STRIKE! A ${species.name}${tag} — sold for ${gold}g`, hex);
+    } else {
+      this.hud.announce(`You caught a ${species.name}${tag} — ${species.blurb} (+${gold}g)`, hex);
+    }
+    this.fx.burst({ x: this.player.mesh.position.x, y: 1.2, z: this.player.mesh.position.z, color: species.color, count: 14, speed: 4, life: 0.5 });
+    this._autosave();
   }
 
   // F at a waystone: open the fast-travel roster of attuned kingdoms.
