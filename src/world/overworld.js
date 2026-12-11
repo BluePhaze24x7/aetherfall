@@ -426,6 +426,7 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     roadData.push({ from, to });
   });
 
+
   // ---- guardian shrine position must be known before roads/chests avoid it;
   // rebuilt per-life so the boss can rise from it ----
   let shrine = null;
@@ -439,6 +440,18 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     g.add(shrine);
     guardianPos = { x: gp.x, y: gy, z: gp.z };
     kingdom._guardianPos = guardianPos;
+  }
+
+  // ---- foot trails: stone-dust paths from the plaza to every major landmark
+  // (cave arch, dungeon arch, guardian shrine) so players always have a
+  // visible way to find important places on foot.
+  const trailMeshes = [];
+  const trailPts = [];
+  if (guardianPos) trailPts.push({ x: guardianPos.x, z: guardianPos.z, kind: 'shrine' });
+  for (const ent of entrances) trailPts.push({ x: ent.x, z: ent.z, kind: ent.type });
+  const trailRng = new RNG(`trails:${kingdom.id}`);
+  for (const poi of trailPts) {
+    trailMeshes.push(buildTrail(g, { x: villageSpot.x, z: villageSpot.z }, poi, heightAt, trailRng.fork()));
   }
 
   // ---- weather ----
@@ -607,6 +620,63 @@ function buildRoad(parent, from, to, heightAt, rng) {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   parent.add(mesh);
+  return mesh;
+}
+
+// Narrow stone-dust foot trail: village plaza → landmark. Cooler tone than
+// roads and dotted with stepping stones so it reads as "walk me there".
+function buildTrail(parent, from, to, heightAt, rng) {
+  const verts = [];
+  const N = 12;
+  const pts = [];
+  const dirX = to.x - from.x, dirZ = to.z - from.z;
+  const len = Math.hypot(dirX, dirZ) || 1;
+  // start just outside the plaza ring, end just shy of the landmark
+  const sx = from.x + (dirX / len) * 8.5, sz = from.z + (dirZ / len) * 8.5;
+  const ex = to.x - (dirX / len) * 3.5, ez = to.z - (dirZ / len) * 3.5;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const jitter = Math.sin(t * Math.PI) * 4;
+    const x = sx + (ex - sx) * t + rng.float(-jitter, jitter);
+    const z = sz + (ez - sz) * t + rng.float(-jitter, jitter);
+    pts.push({ x, z, y: heightAt(x, z) + 0.1 });
+  }
+  const halfW = 0.85;
+  for (let i = 0; i < N; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const nx = -dz / l * halfW, nz = dx / l * halfW;
+    verts.push(
+      a.x + nx, a.y, a.z + nz, b.x + nx, b.y, b.z + nz, a.x - nx, a.y, a.z - nz,
+      a.x - nx, a.y, a.z - nz, b.x + nx, b.y, b.z + nz, b.x - nx, b.y, b.z - nz,
+    );
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 1, flatShading: true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  // stepping stones along the middle
+  const stoneCount = Math.max(3, Math.floor(len / 22));
+  const stones = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.42, 0.5, 0.12, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 1, flatShading: true }),
+    stoneCount
+  );
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+  for (let i = 0; i < stoneCount; i++) {
+    const t = (i + 1) / (stoneCount + 1);
+    const idx = Math.min(N - 1, Math.floor(t * N));
+    const pt = pts[idx];
+    p.set(pt.x, pt.y + 0.05, pt.z);
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng.float(0, Math.PI));
+    m4.compose(p, q, s);
+    stones.setMatrixAt(i, m4);
+  }
+  parent.add(stones);
   return mesh;
 }
 
