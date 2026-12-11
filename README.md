@@ -4,7 +4,7 @@ A Diablo-style action RPG built from scratch with **Three.js** — no game-engin
 no asset files. Every model, texture, sound effect, and musical ambience is
 generated procedurally in code.
 
-![genre](https://img.shields.io/badge/genre-Action%20RPG-a87bff) ![stack](https://img.shields.io/badge/stack-Three.js%20%2B%20Vite-4aa8ff)
+![genre](https://img.shields.io/badge/genre-Action%20RPG-a87bff) ![stack](https://img.shields.io/badge/stack-Three.js%20%2B%20Vite-4aa8ff) ![world](https://img.shields.io/badge/world-24%20kingdoms-59c98a)
 
 ## Quick start
 
@@ -16,68 +16,74 @@ npm run build      # production build into dist/
 
 ## The world
 
-You begin in **Hearthvale**, a hand-crafted town hub: a runed plaza, a glowing
-aether font, lantern-lit huts, a Hearth Forge that refills your flasks, and
-a ring of portals into the wilds.
+The continent of **Aetherfall** is a seamless, walkable land of
+**24 authored kingdoms**, each the size of a small realm, laid out on a 6×4
+grid. Borders fade into one another — you can walk from the frozen coasts of
+Northwatch Reach to the Glass Wastes without a single loading screen.
 
-### Overworld regions
+Every kingdom has:
 
-Three vast, procedurally seeded **overworld regions** sit on rolling height
-terrain you can traverse freely:
+- **A town or village** (holds, hamlets, camps…) with a hearth that refills
+  flasks, a merchant, a notice board, and an attunable **waystone**.
+- **Two biomes** blended across its terrain (tundra, snowfield, deepwood,
+  marsh, volcanic, desert, alpine, crystal field, rainforest, coast and more),
+  each with its own props, hazards and weather — snow, ash, mist, rain or
+  drifting spores.
+- **Biome-fitting monsters.** Mob families are authored per kingdom and gated
+  by biome: undead and beasts roam the frosthold, plant terrors the deepwood,
+  constructs the spires, elementals the ash.
+- **A guardian boss** roaming its shrine arena, plus escalating **tier**
+  (1–4) that scales monsters, loot and dungeon depth.
+- **A hidden cave** and a **themed dungeon** tucked into the wilds behind
+  stone archways.
 
-| Region | Flavor | Guardian |
-|---|---|---|
-| Verdant Heart | An ancient forest of glowing mushrooms, fireflies and a still pond | Rootbound Elder, Heart of the Wilds |
-| Mirefen Mire | A poison-swathed bog: mist, reeds, dead trees and damaging pools | Grahanna, Mother of the Mire |
-| Skarnweld Peaks | Ridged crags, snow and pines — with **three cave entrances** | Kazgor the Sky-Shatterer |
+Roads of packed earth connect neighboring villages, treasure chests dot the
+wilds, and legacy **gateway portals** circle the capital, Hearthvale, into the
+original three wilds and the Abyssal Rift depths.
 
-Each region keeps one seed per save, so its layout, loot spawns and chests are
-stable across visits; cleared enemy groups and opened chests stay that way.
-The peaks hide **cave interiors** (Skarnroot Warrens, Embershaft Hollow, the
-Whispering Deep) — room-chain warrens with crystal light, hoards, and the
-mini-boss *Skarnshard, Keeper of the Deep*.
+### Fast travel
 
-Region guardians unseal the next portal: forest → swamp → peaks → the Rift of
-Depths.
+Attune a waystone by standing at it in any village square. Press **F** near a
+waystone (or **Tab** to open the world map) to hop between every kingdom
+you've attuned. Progress — guardians felled, chests opened, cleared spawns —
+persists per kingdom.
 
-### The Rift of Depths
-
-Beyond the sealed fourth portal lie **procedurally generated dungeons** —
-rooms and tunnels carved from a seeded RNG, so every run is a different layout:
-
-| Depth | Realm | Guardian |
-|---|---|---|
-| I | The Gloomfen Hollow | Thornwood, the Hollow Grove |
-| II | The Emberdeep Catacombs | Moloch, the Ashen Tyrant |
-| III | The Stormspire Ruins | Morrigan, Queen of Static |
-
-Depths unlock by defeating the previous realm's guardian (deeper runs scale
-enemy health, damage and loot quality). Elites wander the maps with modifiers
-(Swift, Warded, Ember-touched, Rime-bound, Vengeful, Mirror Image).
+Press **Tab** anytime in the overworld for **The Sundered Realms** map:
+all 24 kingdoms with towns, tiers, biomes, guardian status, attuned waystones
+and your current position.
 
 ## Classes & skill families
 
-Five classes, four skills each (unlocked by leveling; skills gain ranks every
+Ten classes, four skills each (unlocked by leveling; skills gain ranks every
 few levels):
 
-- **Pyromancer** — Fireball → Meteor → Cinder Step → Immolation
-- **Frostwarden** — Frostbolt → Glacial Nova → Ice Shroud → Blizzard
-- **Stormcaller** — Chain Lightning → Thunderclap → Spark Step → Static Field
-- **Necromancer** — Soul Harvest → Raise Threshold (skeleton minions) → Corpse Burst → Blood Rite
-- **Grove Warden** — Piercing Shot → Multishot → Bind Roots → Spirit Companion (spectral stag)
+| Class | Weapon | Skills |
+|---|---|---|
+| **Pyromancer** | staff | Fireball → Meteor → Cinder Step → Immolation |
+| **Frostwarden** | staff | Frostbolt → Glacial Nova → Ice Shroud → Blizzard |
+| **Stormcaller** | orb | Chain Lightning → Thunderclap → Spark Step → Static Field |
+| **Necromancer** | scythe | Soul Harvest → Raise Threshold → Corpse Burst → Blood Rite |
+| **Grove Warden** | bow | Piercing Shot → Multishot → Bind Roots → Spirit Companion |
+| **Blood Knight** | sword | Sanguine Bolt → Sanguine Nova → Crimson Ward → Bloodletting |
+| **Templar** | sword | Smite → Sanctify → Aegis → Judgement |
+| **Wildshaper** | staff | Thornlash → Verdant Surge → Bestial Form → Wrath of Groves |
+| **Arcanist** | orb | Arcane Force → Spellweave → Mana Form → Singularity |
+| **Duskblade** | sword | Umbral Strike → Fan of Knives → Shadow Veil → Eclipse Step |
 
 ## Genre systems
 
-- **Loot**: 6 equipment slots, 4 rarities (Normal / Magic / Rare / **Legendary**),
-  ~19 affixes, hand-written named legendaries with lore. Rarity light-beams,
-  gold and flask drops, item tooltips with affix rolls.
-- **Progression**: XP curve, level-ups, skill ranks, unlocked depths, autosave
-  to `localStorage` (continue from the title screen).
+- **Loot**: 6 equipment slots, 4 rarities (Normal / Magic / Rare /
+  **Legendary**), ~19 affixes, named legendaries with lore — weapon bases and
+  legend pools are **class-aware** (a Duskblade's legendary drop wants a
+  Duskblade). Rarity light-beams, gold and flask drops, rich tooltips.
+- **Progression**: XP curve, level-ups, skill ranks, kingdom guardian
+  progress, autosave to `localStorage` (continue from the title screen).
 - **Combat**: click-to-move / click-to-attack, hold-LMB streaming, crits,
-  armor mitigation, life-on-hit, thorns, crowd control (chill / root / freeze),
-  damage numbers, screen shake, knockback, summons.
-- **Enemies**: 5 mob archetypes with distinct AI (melee, kiting casters,
-  chargers, swarm wisps) plus 3 multi-phase bosses with enrage and arena slam.
+  armor mitigation, life-on-hit, thorns, shields, crowd control (chill /
+  root / freeze), damage numbers, screen shake, knockback, summons.
+- **Enemies**: 30+ mob archetypes across 11 families with distinct AI
+  (melee, kiting casters, chargers, swarm wisps, archers) plus a guardian
+  boss per kingdom and multi-phase legacy bosses with enrage and arena slams.
 - **Audio**: 100% synthesized WebAudio — spell SFX, UI feedback, and adaptive
   ambient pads per area. No audio files.
 
@@ -89,24 +95,29 @@ few levels):
 | 1 2 3 4 | Cast class skills at the cursor |
 | Q / E | Health / mana flask |
 | I | Inventory & equipment |
-| Space | Return to Hearthvale |
+| Space | Return to town |
+| F | Waystone travel (near a waystone) |
+| Tab | World map (in the overworld) |
 | Mouse wheel | Zoom |
 | M | Mute |
-| Esc | Pause / save & quit |
+| Esc | Close menus / pause |
 
 ## Architecture notes
 
 - `src/core` — render loop, isometric camera rig (zoom, shake, raycast), input, synth audio
-- `src/world` — town, seeded dungeon generator (rooms/tunnels/instances), effects pools, noise
+- `src/world` — kingdom builder (global terrain noise + continental border blending + streaming), village and town generators, seeded dungeon generator, prop/tree instancing, effects pools, noise
 - `src/entities` — procedural low-poly models, player, enemies + AI, projectiles, minions, loot drops, chests
-- `src/systems` — skills, loot generation, save/load, game orchestration
-- `src/ui` — HUD (orbs, skill bar, panels), screens (title/select/death/pause)
+- `src/systems` — skills (40+ impls), class-aware loot generation, save/load, game orchestration
+- `src/data` — 10 classes, 24 kingdoms, 14 biomes, 30+ mobs, guardians, item bases/legends
+- `src/ui` — HUD (orbs, skill bar, panels, waystone menu, world map), screens (title/select/death/pause)
 
 Everything renders in one WebGL scene with pooled particles (custom shader),
-instanced cave walls, and additive-blend spell FX.
+instanced props and walls, and additive-blend spell FX. The overworld streams
+kingdom cells as you cross borders, preserving your position so walking the
+continent never breaks stride.
 
 ## Known limitations
 
-- Session-only balance tuning; enemy count per dungeon is fixed by depth.
-- No controller support; keyboard + mouse only.
 - Saves store one character slot.
+- No controller support; keyboard + mouse only.
+- Kingdom interiors (village buildings) are exterior-only.

@@ -20,6 +20,7 @@ export class Input {
     window.addEventListener('keydown', (e) => {
       // Don't capture keys while typing in inputs (no text inputs exist, but guard anyway)
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Tab') e.preventDefault();
       if (!e.repeat) this.keyPressed.add(e.code);
       this.keys.add(e.code);
     });

@@ -30,6 +30,7 @@ export class HUD {
       <div class="announce" id="announce"></div>
 
       <div class="waystone-menu" id="waystone-menu" style="display:none"></div>
+      <div class="kingdom-map" id="kingdom-map" style="display:none"></div>
 
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
@@ -260,6 +261,53 @@ export class HUD {
   }
 
   get waystoneMenuOpen() { return this.$('waystone-menu').style.display !== 'none'; }
+
+  // ---------- world map (Tab) ----------
+  // kingdoms: ordered list of {id,name,town,tier,row,col,biomes,guardian}, currentId,
+  // waystones:Set, progress:{id:{bossKilled}}, playerCell:{row,col}|null
+  showKingdomMap({ kingdoms, currentId, waystones, progress, playerCell }) {
+    const el = this.$('kingdom-map');
+    const rows = Math.max(...kingdoms.map((k) => k.row)) + 1;
+    const cols = Math.max(...kingdoms.map((k) => k.col)) + 1;
+    let cells = '';
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const k = kingdoms.find((x) => x.row === r && x.col === c);
+        if (!k) { cells += '<div class="km-cell km-empty"></div>'; continue; }
+        const isHere = k.id === currentId;
+        const attuned = waystones.has(k.id);
+        const bossDown = progress[k.id]?.bossKilled;
+        const isPlayer = playerCell && playerCell.row === r && playerCell.col === c;
+        cells += `
+          <div class="km-cell ${isHere ? 'km-here' : ''}" style="--tier:${k.tier}">
+            <div class="km-name">${k.name}</div>
+            <div class="km-town">${k.town.name} · Tier ${k.tier}</div>
+            <div class="km-biomes">${k.biomes.join(' / ')}</div>
+            <div class="km-marks">
+              ${attuned ? '<span class="km-mark km-ws" title="Waystone attuned">✦</span>' : ''}
+              ${!k.guardian ? '' : bossDown ? '<span class="km-mark km-boss" title="Guardian felled">☠</span>' : `<span class="km-mark km-guard" title="${k.guardian.name}">⚔</span>`}
+              ${isPlayer ? '<span class="km-you">YOU</span>' : ''}
+            </div>
+          </div>`;
+      }
+    }
+    el.innerHTML = `
+      <div class="km-panel">
+        <div class="km-title">The Sundered Realms <span class="km-close">[Tab] close</span></div>
+        <div class="km-grid" style="grid-template-columns:repeat(${cols},1fr)">${cells}</div>
+        <div class="km-hint">✦ attuned waystone · ☠ guardian felled · ⚔ guardian still roams — walk any border on foot</div>
+      </div>`;
+    el.style.display = 'flex';
+    this.game.audio.play('uiClick');
+  }
+
+  hideKingdomMap() {
+    const el = this.$('kingdom-map');
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+
+  get kingdomMapOpen() { return this.$('kingdom-map').style.display !== 'none'; }
 
   // ---------- announcements ----------
   announce(text, color = '#eed9a4') {

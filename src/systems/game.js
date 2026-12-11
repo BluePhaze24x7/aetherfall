@@ -194,6 +194,7 @@ export class Game {
 
   enterArea(desc, isNewGame = false) {
     this.active = false;
+    if (this.hud.kingdomMapOpen) this.hud.hideKingdomMap();
     this._clearWorld();
     this.currentArea = desc;
     this._hazardAcc = 0;
@@ -777,10 +778,16 @@ export class Game {
     }
     if (input.consumed('Escape')) {
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
+      if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
       if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') this.togglePause();
     }
+    if (input.consumed('Tab') && this.state === 'overworld') {
+      if (this.hud.kingdomMapOpen) this.hud.hideKingdomMap();
+      else this._openKingdomMap();
+      input.endFrame(); return;
+    }
     // don't feed gameplay while a modal UI is open
-    if (this.hud.waystoneMenuOpen) { input.endFrame(); return; }
+    if (this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -1150,6 +1157,23 @@ export class Game {
       this.audio.play('portal');
       this.enterArea({ type: 'kingdom', kingdom: id });
     }, () => { /* closed */ });
+  }
+
+  // Full-continental map overlay (Tab) while walking the open world.
+  _openKingdomMap() {
+    let playerCell = null;
+    if (this.state === 'overworld' && this.currentArea?.type === 'kingdom' && this.player) {
+      const id = gameCellIdAt(this.player.mesh.position.x, this.player.mesh.position.z);
+      const here = KINGDOM_BY_ID[id];
+      if (here) playerCell = { row: here.row, col: here.col };
+    }
+    this.hud.showKingdomMap({
+      kingdoms: KINGDOMS.map((k) => ({ id: k.id, name: k.name, town: k.town, tier: k.tier, row: k.row, col: k.col, biomes: k.biomes, guardian: k.guardian })),
+      currentId: this.currentRegion,
+      waystones: this.waystones,
+      progress: this.regionProgress,
+      playerCell,
+    });
   }
 
   // Terrain samplers for a kingdom: its own cell plus 8-way neighbors, kept

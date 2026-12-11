@@ -261,3 +261,35 @@ button:disabled { opacity: 0.45; cursor: default; }
 .ws-name { color: #cfe0ff; }
 .ws-meta { font-size: 0.72rem; color: #7a8aa8; }
 .ws-hint { margin-top: 12px; font-size: 0.72rem; color: #6a7a98; text-align: center; }
+
+/* ---------- kingdom world map (Tab) ---------- */
+.kingdom-map {
+  position: fixed; inset: 0; z-index: 58;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(6, 8, 16, 0.82); backdrop-filter: blur(3px);
+}
+.km-panel {
+  width: min(920px, 92vw); max-height: 88vh; overflow-y: auto;
+  background: linear-gradient(180deg, #131627 0%, #0c101c 100%);
+  border: 1px solid #4a425e; border-radius: 12px;
+  padding: 20px 22px; box-shadow: 0 0 60px rgba(140, 110, 200, 0.22);
+}
+.km-title { font-size: 1.2rem; color: #e6d9b8; text-align: center; margin-bottom: 14px; text-shadow: 0 0 14px rgba(230, 200, 130, 0.4); }
+.km-close { font-size: 0.7rem; color: #7a7a92; margin-left: 10px; }
+.km-grid { display: grid; gap: 8px; }
+.km-cell {
+  min-height: 74px; border-radius: 8px; padding: 8px 9px;
+  background: #181b2c; border: 1px solid #2c3048;
+  border-left: 3px solid hsl(calc(220 - var(--tier) * 26), 65%, 55%);
+  position: relative;
+}
+.km-cell.km-here { background: #232848; border-color: #6a78c8; box-shadow: 0 0 14px rgba(120, 140, 255, 0.35); }
+.km-cell.km-empty { background: transparent; border: none; }
+.km-name { font-size: 0.78rem; color: #d8deec; font-weight: 600; }
+.km-town { font-size: 0.62rem; color: #8a92ac; }
+.km-biomes { font-size: 0.58rem; color: #5f6880; margin-top: 2px; }
+.km-marks { position: absolute; right: 8px; top: 6px; display: flex; gap: 4px; align-items: center; }
+.km-mark { font-size: 0.7rem; }
+.km-ws { color: #7ad9ff; } .km-boss { color: #d95a5a; } .km-guard { color: #a8894a; }
+.km-you { font-size: 0.55rem; background: #ffd24a; color: #221a04; border-radius: 3px; padding: 1px 3px; font-weight: 700; }
+.km-hint { margin-top: 12px; font-size: 0.68rem; color: #6a7288; text-align: center; }
