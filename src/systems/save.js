@@ -29,6 +29,7 @@ export function saveGame(game) {
           }]))
         : {},
       waystones: [...(game.waystones || [])],   // attuned waystone kingdom ids
+      loreState: game.loreState || { chronicles: {}, relics: {}, readClasses: {} },
       playtime: game.stats.playtime,
     };
     localStorage.setItem(KEY, JSON.stringify(data));

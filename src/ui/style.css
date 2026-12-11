@@ -293,3 +293,41 @@ button:disabled { opacity: 0.45; cursor: default; }
 .km-ws { color: #7ad9ff; } .km-boss { color: #d95a5a; } .km-guard { color: #a8894a; }
 .km-you { font-size: 0.55rem; background: #ffd24a; color: #221a04; border-radius: 3px; padding: 1px 3px; font-weight: 700; }
 .km-hint { margin-top: 12px; font-size: 0.68rem; color: #6a7288; text-align: center; }
+
+/* ---------- lore journal (J) ---------- */
+.lore-overlay {
+  position: fixed; inset: 0; z-index: 59;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 7, 14, 0.84); backdrop-filter: blur(3px);
+}
+.lj-panel {
+  width: min(760px, 92vw); max-height: 88vh; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #1c1826 0%, #120f1c 100%);
+  border: 1px solid #5a4a6e; border-radius: 12px;
+  padding: 18px 22px; box-shadow: 0 0 60px rgba(160, 120, 220, 0.22);
+}
+.lj-head { margin-bottom: 10px; }
+.lj-title { font-size: 1.15rem; color: #e6d9b8; text-shadow: 0 0 14px rgba(230, 200, 130, 0.4); }
+.lj-close { font-size: 0.68rem; color: #7a7a92; margin-left: 10px; }
+.lj-counts { font-size: 0.7rem; color: #8a8298; margin-top: 4px; }
+.lj-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+.lj-tab {
+  background: #241e34; border: 1px solid #3a3050; border-radius: 6px;
+  color: #b8aec8; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 0.8rem;
+}
+.lj-tab.on { background: #3a2e52; border-color: #7a5ac8; color: #eee4ff; }
+.lj-body { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+.lj-entry {
+  background: #1a1526; border: 1px solid #322a44; border-radius: 8px; padding: 10px 12px;
+}
+.lj-entry.lj-self { border-color: #8a6ac8; background: #221a34; }
+.lj-entry.lj-locked { opacity: 0.62; }
+.lj-entry-title { font-size: 0.82rem; color: #d8c8f0; font-weight: 600; margin-bottom: 4px; }
+.lj-entry-text { font-size: 0.74rem; color: #a89cb8; line-height: 1.45; }
+.lj-frag { margin-top: 6px; padding-left: 10px; border-left: 2px solid #4a3a68; }
+.lj-you { font-size: 0.62rem; color: #ffd24a; }
+.lj-open {
+  margin-top: 8px; background: #3a2e52; border: 1px solid #7a5ac8; border-radius: 6px;
+  color: #eee4ff; padding: 4px 12px; cursor: pointer; font: inherit; font-size: 0.72rem;
+}
+.lj-open:hover { background: #4a3a68; }

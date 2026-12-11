@@ -86,6 +86,26 @@ export function buildVillage(kingdom, heightAt, rng) {
   g.add(board);
   interactables.push({ kind: 'notice', x: -3.0, z: -4.6, radius: 2.2, label: `Notice board — ${kingdom.name}` });
 
+  // Lorekeeper: robed archivist by the notice board — speaks the kingdom chronicle
+  const keeper = new THREE.Group();
+  const robe = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.25, 7), stdMat(0x3a3450));
+  robe.position.y = 0.62;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), stdMat(0xc8b89a));
+  head.position.y = 1.42;
+  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.42, 7), stdMat(0x2a2440));
+  hood.position.y = 1.56;
+  const book = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.26), stdMat(0x6a4a2a, { emissive: 0xffd24a, emissiveIntensity: 0.5 }));
+  book.position.set(0.34, 0.95, 0.1);
+  book.rotation.z = -0.4;
+  const keeperLight = new THREE.PointLight(0xffd24a, 3, 6, 2);
+  keeperLight.position.set(0.3, 1.3, 0.3);
+  keeper.add(robe, head, hood, book, keeperLight);
+  keeper.position.set(1.8, 0, -4.2);
+  keeper.rotation.y = Math.PI * 0.8;
+  g.add(keeper);
+  g.userData.keeperBook = book;
+  interactables.push({ kind: 'lorekeeper', x: 1.8, z: -4.2, radius: 2.6, label: 'Lorekeeper — ask about this land' });
+
   // buildings around the plaza
   const n = style.buildings;
   for (let i = 0; i < n; i++) {
@@ -141,6 +161,10 @@ export function buildVillage(kingdom, heightAt, rng) {
       g.userData.hearthLight.intensity = 20 + Math.sin(time * 11) * 4;
       for (const t of torches) {
         t.userData.flame.scale.setScalar(1 + Math.sin(time * 8 + t.position.x) * 0.2);
+      }
+      if (g.userData.keeperBook) {
+        const b = g.userData.keeperBook;
+        b.material.emissiveIntensity = 0.5 + Math.sin(time * 3) * 0.3;
       }
     },
   };

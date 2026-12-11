@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { skillRankOf } from '../systems/skills.js';
 import { RARITY, SLOT_LABELS } from '../data/items.js';
-import { CLASSES } from '../data/classes.js';
+import { CLASSES, CLASS_LIST } from '../data/classes.js';
+import { CLASS_LORE, CLASS_RELICS, chronicleFor } from '../data/lore.js';
+import { KINGDOMS } from '../data/worldmap.js';
 
 const SLOT_ICONS = { weapon: '🗡️', helm: '③', chest: '🛡️', boots: '🥾', ring: '💍', amulet: '📿' };
 const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹' };
@@ -31,10 +33,11 @@ export class HUD {
 
       <div class="waystone-menu" id="waystone-menu" style="display:none"></div>
       <div class="kingdom-map" id="kingdom-map" style="display:none"></div>
+      <div class="lore-overlay" id="lore-overlay" style="display:none"></div>
 
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
-        <b>I</b> inventory &amp; gear &nbsp; <b>Space</b> to town<br>
+        <b>I</b> inventory &amp; gear &nbsp; <b>J</b> lore journal &nbsp; <b>Space</b> to town<br>
         <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Esc</b> pause
       </div>
 
@@ -308,6 +311,96 @@ export class HUD {
   }
 
   get kingdomMapOpen() { return this.$('kingdom-map').style.display !== 'none'; }
+
+  // ---------- lore journal (J) ----------
+  // lore state lives on game: { chronicles: {kingdomId:true}, relics: {classId:true}, readClasses: {classId:true} }
+  toggleJournal() {
+    if (this.journalOpen) this.hideJournal(); else this.showJournal();
+  }
+
+  showJournal(tab = 'regions') {
+    this.journalTab = tab;
+    const el = this.$('lore-overlay');
+    const g = this.game;
+    const state = g.loreState || { chronicles: {}, relics: {}, readClasses: {} };
+    const playerClassId = g.player?.classId || null;
+
+    const chronCount = Object.keys(state.chronicles).length;
+    const relicCount = Object.keys(state.relics).length;
+    const readCount = Object.keys(state.readClasses).length;
+
+    let body = '';
+    if (tab === 'regions') {
+      body = KINGDOMS.map((k) => {
+        const known = !!state.chronicles[k.id];
+        const c = chronicleFor(k.id);
+        return known
+          ? `<div class="lj-entry"><div class="lj-entry-title">${k.name} — ${c.title}</div><div class="lj-entry-text">${c.text}</div></div>`
+          : `<div class="lj-entry lj-locked"><div class="lj-entry-title">? ${k.name}</div><div class="lj-entry-text">Speak with the Lorekeeper in ${k.town.name} to record this chronicle.</div></div>`;
+      }).join('');
+    } else {
+      body = CLASS_LIST.map((c) => {
+        const self = c.id === playerClassId;
+        const discovered = self || state.relics[c.id];
+        const lore = CLASS_LORE[c.id];
+        if (!discovered) {
+          return `<div class="lj-entry lj-locked"><div class="lj-entry-title">? ${c.name}</div><div class="lj-entry-text">A ${c.name.toLowerCase()}'s relic shrine lies hidden somewhere in the wilds of Aetherfall.</div></div>`;
+        }
+        const read = self || state.readClasses[c.id];
+        const frags = read
+          ? lore.fragments.map((f) => `<div class="lj-frag"><div class="lj-entry-title">${f.title}</div><div class="lj-entry-text">${f.text}</div></div>`).join('')
+          : '<div class="lj-entry-text" style="color:#8a7a5a">Open the folio to read this class\'s full backstory.</div>';
+        const relic = CLASS_RELICS[c.id];
+        const openBtn = !self && !read
+          ? `<button class="lj-open" data-class="${c.id}">Open the folio</button>`
+          : '';
+        return `<div class="lj-entry${self ? ' lj-self' : ''}">
+          <div class="lj-entry-title">${c.name} — ${c.title}${self ? ' <span class="lj-you">(you)</span>' : ''}</div>
+          <div class="lj-entry-text">${lore.intro}</div>
+          ${relic ? `<div class="lj-entry-text" style="color:#9a8fae;margin-top:4px">Relic: <i>${relic.name}</i> — ${relic.lore}</div>` : ''}
+          ${frags}${openBtn}
+        </div>`;
+      }).join('');
+    }
+
+    el.innerHTML = `
+      <div class="lj-panel">
+        <div class="lj-head">
+          <div class="lj-title">Chronicle of Aetherfall <span class="lj-close">[J] close · [Esc] close</span></div>
+          <div class="lj-counts">Chronicles ${chronCount}/${KINGDOMS.length} · Relics ${relicCount}/10 · Backstories ${readCount}/10</div>
+        </div>
+        <div class="lj-tabs">
+          <button class="lj-tab${tab === 'regions' ? ' on' : ''}" data-tab="regions">Regions (${chronCount}/24)</button>
+          <button class="lj-tab${tab === 'classes' ? ' on' : ''}" data-tab="classes">Classes (${readCount}/10)</button>
+        </div>
+        <div class="lj-body">${body}</div>
+      </div>`;
+    el.style.display = 'flex';
+    el.querySelectorAll('.lj-tab').forEach((b) => b.addEventListener('click', () => {
+      this.showJournal(b.dataset.tab);
+      this.game.audio.play('uiClick');
+    }));
+    el.querySelectorAll('.lj-open').forEach((b) => b.addEventListener('click', () => {
+      const cls = b.dataset.class;
+      state.readClasses[cls] = true;
+      g._autosave?.();
+      this.showJournal('classes');
+      this.game.audio.play('holy');
+      const c = CLASSES[cls];
+      this.announce(`You read the ${c.name}'s folio — their story is now yours`, '#cbbfe8');
+    }));
+    this.journalOpen = true;
+    this.game.audio.play('uiClick');
+  }
+
+  hideJournal() {
+    const el = this.$('lore-overlay');
+    el.style.display = 'none';
+    el.innerHTML = '';
+    this.journalOpen = false;
+  }
+
+  get loreOverlayOpen() { return this.$('lore-overlay').style.display !== 'none'; }
 
   // ---------- announcements ----------
   announce(text, color = '#eed9a4') {

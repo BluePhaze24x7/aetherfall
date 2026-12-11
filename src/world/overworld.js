@@ -12,6 +12,8 @@ import { buildPortal, animatePortal } from '../entities/models.js';
 import { buildChest } from '../entities/chests.js';
 import { buildPropInstances, buildTreeInstances, TREE_KINDS } from './props.js';
 import { stdMat } from './geometry.js';
+import { relicsInKingdom } from '../data/lore.js';
+import { CLASSES } from '../data/classes.js';
 
 const HALF = KINGDOM_SIZE / 2;
 const SKIRT = 12;                        // mesh overlap past the border line
@@ -429,6 +431,26 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
     chestPositions.push({ x, y: heightAt(x, z), z, key: `chest${i}` });
   }
 
+  // ---- class relic shrines (one per class that has lore rooted here) ----
+  const loreRelics = [];
+  const relicRng = new RNG(`relics:${kingdom.id}`);
+  for (const [classId, relic] of relicsInKingdom(kingdom.id)) {
+    let x = 0, z = 0, found = false;
+    for (let t = 0; t < 30 && !found; t++) {
+      const a = relicRng.float(0, Math.PI * 2);
+      const rad = relicRng.float(HALF * 0.3, HALF - 28);
+      x = centerX + Math.cos(a) * rad; z = centerZ + Math.sin(a) * rad;
+      found = okSpot(x, z);
+    }
+    if (!found) continue;
+    const glow = CLASSES[classId]?.colors?.glow ?? 0xffd24a;
+    const y = heightAt(x, z);
+    const mesh = buildRelicShrine(glow, relicRng);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    loreRelics.push({ classId, relic, x, y, z, mesh });
+  }
+
   return {
     kingdom,
     name: kingdom.name,
@@ -464,15 +486,51 @@ export function buildKingdom(kingdom, heightFns, ctx = {}) {
       for (let i = 0; i < hazardMeshes.length; i++) {
         hazardMeshes[i].material.emissiveIntensity = 0.3 + Math.sin(time * 1.6 + i) * 0.15;
       }
+      for (const r of loreRelics) r.mesh.userData.update(dt, time);
     },
     portals: [],       // overworld has no portals; waystone handles travel
     spawnPoint: { x: villageSpot.x, z: villageSpot.z + village.radius + 6 },
     spawnPlan: [],     // filled by game.js spawn logic from family spawn tables
     chestPositions,
+    loreRelics,
     bossPos: guardianPos, bossArena: kingdom.guardian ? 24 : 0,
     ilvl: kingdom.tier * 4 + 2,
     mobDepth: kingdom.tier * 2 + 1,
   };
+}
+
+// Ancient shrine marking a class relic's resting place: cracked pedestal,
+// floating crystal glowing in the element's color.
+function buildRelicShrine(glowColor, rng) {
+  const g = new THREE.Group();
+  const stone = stdMat(0x8a8578);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 0.5, 6), stone);
+  base.position.y = 0.25;
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, 1.0, 6), stone);
+  plinth.position.y = 1.0;
+  g.add(base, plinth);
+  // broken pillar fragments around the base
+  for (let i = 0; i < 3; i++) {
+    const a = rng.float(0, Math.PI * 2);
+    const frag = new THREE.Mesh(new THREE.BoxGeometry(0.4, rng.float(0.3, 0.8), 0.4), stone);
+    frag.position.set(Math.cos(a) * 2.0, 0.2, Math.sin(a) * 2.0);
+    frag.rotation.set(rng.float(-0.4, 0.4), a, rng.float(-0.3, 0.3));
+    g.add(frag);
+  }
+  const crystalMat = stdMat(glowColor, { emissive: glowColor, emissiveIntensity: 1.6 });
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), crystalMat);
+  crystal.position.y = 2.1;
+  g.add(crystal);
+  const light = new THREE.PointLight(glowColor, 2.5, 10, 2);
+  light.position.y = 2.2;
+  g.add(light);
+  g.userData.update = (dt, time) => {
+    crystal.rotation.y = time * 1.2;
+    crystal.position.y = 2.1 + Math.sin(time * 2.2) * 0.12;
+    light.intensity = 2.5 + Math.sin(time * 3) * 0.8;
+    crystalMat.emissiveIntensity = 1.6 + Math.sin(time * 3) * 0.5;
+  };
+  return g;
 }
 
 function pickLighting(A, B, me) {

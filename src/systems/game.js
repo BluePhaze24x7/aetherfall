@@ -12,6 +12,8 @@ import { buildKingdom, buildKingdomCave, makeGlobalTerrainFn, gameCellIdAt } fro
 import { THEME_PACKS } from '../world/dungeon.js';
 import { BIOMES } from '../data/biomes.js';
 import { KINGDOMS, KINGDOM_BY_ID, KINGDOM_SIZE, kingdomCenter, kingdomNeighbors } from '../data/worldmap.js';
+import { chronicleFor } from '../data/lore.js';
+import { CLASSES } from '../data/classes.js';
 import { MOBS } from '../entities/enemies.js';
 import { Player } from '../entities/player.js';
 import { Enemy } from '../entities/enemies.js';
@@ -123,6 +125,7 @@ export class Game {
     this.unlockedDepth = 1;
     this.regionSeeds = {};
     this.regionProgress = {};
+    this.loreState = { chronicles: {}, relics: {}, readClasses: {} };
     this.waystones = new Set(['hearthvale']);   // the capital waystone is known from the start
     this.player = new Player(this, classId);
     this.player.mesh.position.set(0, 0, 8);
@@ -140,6 +143,9 @@ export class Game {
     this.unlockedDepth = save.unlockedDepth || 1;
     // keep progress across save/continue: restore cleared chests from save
     this.regionSeeds = save.regionSeeds || {};
+    this.loreState = save.loreState
+      ? { chronicles: save.loreState.chronicles || {}, relics: save.loreState.relics || {}, readClasses: save.loreState.readClasses || {} }
+      : { chronicles: {}, relics: {}, readClasses: {} };
     this.regionProgress = {};
     if (save.regionProgress) {
       for (const [k, v] of Object.entries(save.regionProgress)) {
@@ -195,6 +201,7 @@ export class Game {
   enterArea(desc, isNewGame = false) {
     this.active = false;
     if (this.hud.kingdomMapOpen) this.hud.hideKingdomMap();
+    if (this.hud.journalOpen) this.hud.hideJournal();
     this._clearWorld();
     this.currentArea = desc;
     this._hazardAcc = 0;
@@ -779,6 +786,7 @@ export class Game {
     if (input.consumed('Escape')) {
       if (this.hud.waystoneMenuOpen) { this.hud.hideWaystoneMenu(); input.endFrame(); return; }
       if (this.hud.kingdomMapOpen) { this.hud.hideKingdomMap(); input.endFrame(); return; }
+      if (this.hud.loreOverlayOpen) { this.hud.hideJournal(); input.endFrame(); return; }
       if (this.state === 'town' || this.state === 'dungeon' || this.state === 'region' || this.state === 'overworld') this.togglePause();
     }
     if (input.consumed('Tab') && this.state === 'overworld') {
@@ -787,7 +795,7 @@ export class Game {
       input.endFrame(); return;
     }
     // don't feed gameplay while a modal UI is open
-    if (this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen) { input.endFrame(); return; }
+    if (this.hud.waystoneMenuOpen || this.hud.kingdomMapOpen || this.hud.loreOverlayOpen) { input.endFrame(); return; }
 
     if (this.paused || !this.active || !this.player) {
       input.endFrame();
@@ -826,6 +834,7 @@ export class Game {
       if (input.consumed('KeyQ')) this.player.usePotion('health');
       if (input.consumed('KeyE')) this.player.usePotion('mana');
       if (input.consumed('KeyI')) this.hud.toggleInventory();
+      if (input.consumed('KeyJ')) this.hud.toggleJournal();
       if (input.consumed('KeyF')) {
         if (this._nearWaystone) this._openWaystoneTravel();
         else if (this.state === 'town') this.hud.announce('Waystones hum in every village square', '#7ad9ff');
@@ -998,6 +1007,22 @@ export class Game {
         return;
       }
     }
+    // class relic shrines — walking close reveals the relic's story
+    if (this.state === 'overworld' && this.world.loreRelics && this.loreState) {
+      for (const r of this.world.loreRelics) {
+        if (this.loreState.relics[r.classId]) continue;
+        if (dist2D(r.x, r.z, p.x, p.z) < 3.4) {
+          this.loreState.relics[r.classId] = true;
+          this.audio.play('holy');
+          const cls = CLASSES[r.classId];
+          this.hud.announce(`${r.relic.name}, relic of the ${cls ? cls.name : r.classId} — its story joins your journal (J).`, '#ffd24a');
+          this.fx.burst({ x: r.x, y: r.y + 2, z: r.z, color: 0xffd24a, count: 24, speed: 6, life: 0.9 });
+          this.fx.flash({ x: r.x, z: r.z, color: 0xffd24a, intensity: 20, distance: 10, life: 0.7 });
+          this._autosave();
+          return;
+        }
+      }
+    }
     // legacy gateway portals inside kingdom villages
     if (this.state === 'overworld' && this.world.legacyPortals) {
       for (const lp of this.world.legacyPortals) {
@@ -1143,7 +1168,30 @@ export class Game {
           const k = KINGDOM_BY_ID[this.currentRegion];
           if (k) this.hud.announce(`${k.name}: ${k.town.lore}`, '#cbbfe8');
         }
+      } else if (it.kind === 'lorekeeper') {
+        if (dist2D(it.x, it.z, p.x, p.z) < it.radius && !it._talking) {
+          it._talking = true;
+          setTimeout(() => { it._talking = false; }, 1200);
+          this._consultLorekeeper(it.kingdom);
+        }
       }
+    }
+  }
+
+  // Speaking with a Lorekeeper records the kingdom chronicle in the lore journal.
+  _consultLorekeeper(kingdomId) {
+    if (!kingdomId || !this.loreState) return;
+    const chronicle = chronicleFor(kingdomId);
+    const k = KINGDOM_BY_ID[kingdomId];
+    if (!this.loreState.chronicles[kingdomId]) {
+      this.loreState.chronicles[kingdomId] = true;
+      this.audio.play('holy');
+      this.hud.announce(`Chronicle discovered — ${k ? k.name : kingdomId}. Press J to read.`, '#b39aff');
+      this._autosave();
+    } else {
+      this.audio.play('uiClick');
+      this.hud.announce(`${k ? k.name : 'This land'}: ${chronicle.text || 'The pages are silent.'}`, '#c9b89a');
+      this.hud.showJournal('regions');
     }
   }
 

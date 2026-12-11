@@ -70,6 +70,23 @@ few levels):
 | **Arcanist** | orb | Arcane Force → Spellweave → Mana Form → Singularity |
 | **Duskblade** | sword | Umbral Strike → Fan of Knives → Shadow Veil → Eclipse Step |
 
+## Lore & discovery
+
+Every class and every kingdom has a story, and the world hides all 34 of them:
+
+- **Class backstories** — each of the 10 classes has an intro plus a three-
+  fragment folio (origin, discipline, and the fate of their legendary relic).
+  Your own class is readable from the start; the other nine unlock when you
+  find their **relic shrine**.
+- **Chronicles** — every kingdom has a chronicle. Speak with the robed
+  **Lorekeeper** beside each village's notice board to record it.
+- **Relic shrines** — one ancient shrine per class is scattered through the
+  wilds of the kingdom its relic belongs to (glowing crystal over a ruined
+  pedestal, colored to the class's element). Walk close to claim the relic.
+- **The Chronicle of Aetherfall** — press **J** anywhere to open the lore
+  journal: Regions and Classes tabs, discovery counters, and full texts.
+  Everything you discover is saved with your character.
+
 ## Genre systems
 
 - **Loot**: 6 equipment slots, 4 rarities (Normal / Magic / Rare /
@@ -98,6 +115,7 @@ few levels):
 | Space | Return to town |
 | F | Waystone travel (near a waystone) |
 | Tab | World map (in the overworld) |
+| J | Lore journal — chronicles, relics, class folios |
 | Mouse wheel | Zoom |
 | M | Mute |
 | Esc | Close menus / pause |
