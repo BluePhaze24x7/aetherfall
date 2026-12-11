@@ -182,6 +182,7 @@ export function buildTown(game) {
   g.add(motes);
 
   return {
+    name: 'Hearthvale',
     group: g,
     bounds: { minX: -TOWN_RADIUS + 2, maxX: TOWN_RADIUS - 2, minZ: -TOWN_RADIUS + 2, maxZ: TOWN_RADIUS - 2 },
     collide: townCollide,

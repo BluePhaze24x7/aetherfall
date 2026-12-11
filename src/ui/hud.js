@@ -30,7 +30,7 @@ export class HUD {
 
       <div class="controls-hint">
         <b>LMB</b> move / attack &nbsp; <b>1-4</b> skills &nbsp; <b>Q/E</b> flasks<br>
-        <b>I</b> inventory &nbsp; <b>C</b> character &nbsp; <b>Space</b> town portal<br>
+        <b>I</b> inventory &amp; gear &nbsp; <b>Space</b> to town<br>
         <b>wheel</b> zoom &nbsp; <b>M</b> mute &nbsp; <b>Esc</b> pause
       </div>
 
