@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { skillRankOf } from '../systems/skills.js';
 import { RARITY, SLOT_LABELS } from '../data/items.js';
+import { CLASSES } from '../data/classes.js';
 
 const SLOT_ICONS = { weapon: '🗡️', helm: '③', chest: '🛡️', boots: '🥾', ring: '💍', amulet: '📿' };
 const CLASS_ICONS = { pyromancer: '🔥', frostwarden: '❄️', stormcaller: '⚡', necromancer: '💀', warden: '🏹' };
@@ -384,6 +385,7 @@ export class HUD {
     for (const [k, v] of Object.entries(item.stats || {})) {
       html += `<div class="t-line">+${v} ${AFFIX_LABEL[k] || k}</div>`;
     }
+    if (item.classReq) html += `<div class="t-line" style="color:#d9a05a">Forged for: ${item.classReq.map((c) => CLASSES[c]?.name || c).join(', ')}</div>`;
     if (item.lore) html += `<div class="t-lore">${item.lore}</div>`;
     if (item.flavor) html += `<div class="t-lore" style="color:#8a7f99">${item.flavor}</div>`;
     html += `<div class="t-ilvl">Item Level ${item.ilvl} — click to equip</div>`;

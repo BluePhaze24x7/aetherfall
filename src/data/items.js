@@ -38,8 +38,9 @@ const AFFIXES = [
 
 const BASES = {
   weapon: [
-    { name: 'Warstaff', dmg: 12, aspd: 1.0 }, { name: 'Grimoire', dmg: 10, aspd: 1.15 },
-    { name: 'Bloodsteel Blade', dmg: 15, aspd: 0.95 }, { name: 'Skyrend Spear', dmg: 13, aspd: 1.05 },
+    { name: 'Warstaff', type: 'staff', dmg: 12, aspd: 1.0 }, { name: 'Grimoire', type: 'orb', dmg: 10, aspd: 1.15 },
+    { name: 'Bloodsteel Blade', type: 'sword', dmg: 15, aspd: 0.95 }, { name: 'Skyrend Spear', type: 'spear', dmg: 13, aspd: 1.05 },
+    { name: "Hunter's Longbow", type: 'bow', dmg: 11, aspd: 1.2 }, { name: 'Scythe of the Hollow', type: 'scythe', dmg: 14, aspd: 0.9 },
   ],
   helm:  [{ name: 'Great Helm', armor: 14 }, { name: 'Hood of Whisper', armor: 10 }, { name: 'Crown of Thorns', armor: 12 }],
   chest: [{ name: 'Plate Cuirass', armor: 30 }, { name: 'Warden Longcoat', armor: 24 }, { name: 'Shadowweave Robe', armor: 20 }],
@@ -52,16 +53,26 @@ const PREFIXES = ['Scorched', 'Glacial', 'Storm-forged', 'Umbral', 'Elder', 'Glo
 const SUFFIXES = ['of the Fox', 'of the Bear', 'of Embers', 'of the Tower', 'of the Whale', 'of Vigor', 'of Thorns', 'of the Zephyr', 'of the Grave', 'of the Titan', 'of Winter', 'of the Rift'];
 
 const LEGENDS = [
-  { name: 'Emberwrath, the Last Pyre', slot: 'weapon', lore: '"Every flame remembers the sun it came from."',
+  { name: 'Emberwrath, the Last Pyre', slot: 'weapon', forClasses: ['pyromancer'], lore: '"Every flame remembers the sun it came from."',
     fixed: { damagePct: 30 }, affixBonus: ['crit', 'fireDmg'], flavor: 'Pyromancers sign their confessions with these.' },
-  { name: 'Wintergate', slot: 'weapon', lore: '"Silence has teeth here."',
+  { name: 'Wintergate', slot: 'weapon', forClasses: ['frostwarden'], lore: '"Silence has teeth here."',
     fixed: { damagePct: 22, coldDmg: 14 }, affixBonus: ['crit'], flavor: 'Frozen mid-swing, the warlord still poses heroically.' },
-  { name: 'The Tempest\'s Answer', slot: 'weapon', lore: '"You asked. It answered. Loudly."',
+  { name: 'The Tempest\'s Answer', slot: 'weapon', forClasses: ['stormcaller'], lore: '"You asked. It answered. Loudly."',
     fixed: { damagePct: 26, lightDmg: 16 }, affixBonus: ['aspdPct', 'crit'], flavor: 'Hair standing since the Second Skyfall.' },
-  { name: 'Gravekeeper\'s Contract', slot: 'weapon', lore: '"Debts do not sleep."',
+  { name: 'Gravekeeper\'s Contract', slot: 'weapon', forClasses: ['necromancer'], lore: '"Debts do not sleep."',
     fixed: { damagePct: 20, lifeOnHit: 6 }, affixBonus: ['shadowDmg', 'hpRegen'], flavor: 'Fine print includes your soul.' },
-  { name: 'Thorncrow\'s Promise', slot: 'weapon', lore: '"The forest keeps its own hunters."',
+  { name: 'Thorncrow\'s Promise', slot: 'weapon', forClasses: ['warden'], lore: '"The forest keeps its own hunters."',
     fixed: { damagePct: 24, crit: 6 }, affixBonus: ['aspdPct', 'movePct'], flavor: 'Nine arrows out. Every one accounted for.' },
+  { name: 'Vow of the Crimson Thirst', slot: 'weapon', forClasses: ['bloodknight'], lore: '"It drinks first. You drink after."',
+    fixed: { damagePct: 26, lifeOnHit: 7 }, affixBonus: ['hpRegen', 'hp'], flavor: 'The oath had fine print. The fine print had teeth.' },
+  { name: 'Dawnspeaker, Last Vigil', slot: 'weapon', forClasses: ['templar'], lore: '"Light is a promise. Keep it swinging."',
+    fixed: { damagePct: 22, armor: 40 }, affixBonus: ['hp', 'hpRegen'], flavor: 'The Sanctum rang its bells for this one. Once.' },
+  { name: 'Antler of the First Storm', slot: 'weapon', forClasses: ['wildshaper'], lore: '"Bent, never broken. Shed, never surrendered."',
+    fixed: { damagePct: 24, thorns: 10 }, affixBonus: ['movePct', 'hp'], flavor: 'The grove grew it. The grove misses it.' },
+  { name: 'The Ninth Lens', slot: 'weapon', forClasses: ['arcanist'], lore: '"Reality is an equation. This is the solution."',
+    fixed: { damagePct: 28, mana: 50 }, affixBonus: ['critDmg', 'manaRegen'], flavor: 'Eight lenses shattered getting here.' },
+  { name: 'Eveningfall', slot: 'weapon', forClasses: ['duskblade'], lore: '"You did not hear it come. That was the point."',
+    fixed: { damagePct: 20, crit: 8 }, affixBonus: ['critDmg', 'aspdPct'], flavor: 'Two blades. One witness. Zero survivors.' },
 
   { name: 'Crown of the Pale King', slot: 'helm', lore: '"A king of ash, ruling nothing twice."', fixed: { armor: 40, critDmg: 30 }, affixBonus: ['crit'], flavor: 'It fits. It always fit.' },
   { name: "Seer's Far Sight", slot: 'helm', lore: '"Seen too far. Seen too well."', fixed: { mana: 60, manaRegen: 6 }, affixBonus: ['xpPct'], flavor: 'Blink and it shows you next week.' },
@@ -83,6 +94,12 @@ const LEGENDS = [
   { name: 'Warden\'s Last Word', slot: 'amulet', lore: '"Speak once. Be heard everywhere."', fixed: { damagePct: 18, crit: 5 }, affixBonus: ['lightDmg', 'movePct'], flavor: 'The grove remembers its voice.' },
 ];
 
+// Which weapon archetype each class carries (must match classes.js `weapon` values).
+const WEAPON_TYPE_BY_CLASS = {
+  pyromancer: 'staff', frostwarden: 'staff', stormcaller: 'orb', necromancer: 'scythe',
+  warden: 'bow', bloodknight: 'sword', templar: 'sword', wildshaper: 'staff', arcanist: 'orb', duskblade: 'sword',
+};
+
 let itemNameCounter = 0;
 
 function scaleAffix(affix, ilvl, rng) {
@@ -97,14 +114,20 @@ export function rollRarity(rng, luck = 0) {
   return RARITY[id];
 }
 
-export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = null, forceRarity = null, noLegend = false } = {}) {
+export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = null, forceRarity = null, noLegend = false, classId = null } = {}) {
   ilvl = Math.max(1, Math.round(ilvl));
   const slot = forceSlot || rng.pick(Object.keys(BASES));
   const rarity = forceRarity ? RARITY[forceRarity]
     : minRarity === 'rare' && rng.chance(0.5) ? RARITY.rare
     : rollRarity(rng, ilvl * 0.02);
 
-  const base = rng.pick(BASES[slot]);
+  // weapon bases lean toward the player's weapon type so drops feel personal
+  let basePool = BASES[slot];
+  if (slot === 'weapon' && classId && WEAPON_TYPE_BY_CLASS[classId]) {
+    const matching = basePool.filter((b) => b.type === WEAPON_TYPE_BY_CLASS[classId]);
+    if (matching.length) basePool = matching;
+  }
+  const base = rng.pick(basePool);
   const levelMult = 1 + (ilvl - 1) * 0.12;
 
   const item = {
@@ -119,15 +142,20 @@ export function generateItem(rng, { ilvl = 1, minRarity = 'normal', forceSlot = 
 
   let name = base.name;
 
+  // legends: prefer class-matched, fall back to any for the slot
+  const inSlotLegends = LEGENDS.filter((l) => l.slot === slot);
+  const classLegends = classId ? inSlotLegends.filter((l) => !l.forClasses || l.forClasses.includes(classId)) : inSlotLegends;
+  const legendPool = classLegends.length ? classLegends : inSlotLegends;
   const legendPick = !noLegend && rarity.id === 'legendary' && rng.chance(0.85)
-    ? rng.pick(LEGENDS.filter(l => l.slot === slot))
-    : (slot === 'weapon' && rarity.id === 'rare' && rng.chance(0.12) ? rng.pick(LEGENDS.filter(l => l.slot === slot)) : null);
+    ? rng.pick(legendPool)
+    : (slot === 'weapon' && rarity.id === 'rare' && rng.chance(0.12) ? rng.pick(legendPool) : null);
 
   if (legendPick) {
     item.base = legendPick.name;
     item.legend = true;
     item.lore = legendPick.lore;
     item.flavor = legendPick.flavor;
+    if (legendPick.forClasses) item.classReq = legendPick.forClasses;
     for (const [k, v] of Object.entries(legendPick.fixed)) {
       item.stats[k] = (item.stats[k] || 0) + v;
     }
@@ -192,6 +220,7 @@ export function itemPower(item) {
 
 export function describeItem(item) {
   const lines = [];
+  if (item.classReq) lines.push(`Forged for: ${item.classReq.join(', ')}`);
   if (item.damage) lines.push(`${item.damage} weapon damage`);
   if (item.aspd) lines.push(`${item.aspd.toFixed(2)} attacks per second`);
   if (item.armor) lines.push(`${item.armor} armor`);
